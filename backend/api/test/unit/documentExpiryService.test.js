@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Comprehensive Unit Tests for backend/api/src/services/documentExpiryService.js
  *
  * Covers:

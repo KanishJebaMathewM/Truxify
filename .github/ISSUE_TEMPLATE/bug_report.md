@@ -1,3 +1,4 @@
+
 ---
 name: Bug report
 about: Create a report to help us identify and fix a bug
@@ -14,36 +15,35 @@ Provide a clear and concise description of the bug.
 
 Steps to reproduce the behavior:
 
-1. Go to '...'
-2. Click on '...'
-3. Perform the following action: '...'
+1. Go to the relevant page or section.
+2. Click on the required button or option.
+3. Perform the action that causes the issue.
 4. Observe the error.
 
 ## Expected behavior
 
-Describe what you expected to happen.
+Describe what you expected to happen when performing the action.
 
 ## Actual behavior
 
-Describe what actually happened.
+Describe what actually happened instead of the expected result.
 
 ## Screenshots
 
-If applicable, add screenshots or screen recordings to help explain the problem.
+If applicable, attach screenshots or screen recordings to help explain the problem.
 
 ## Environment
 
 Please complete the following information:
 
 - **Operating System:** [e.g. Windows 11, macOS, Linux]
-- **OS Version:**
-- **App/Project Version:**
+- **OS Version:** [e.g. Windows 11 24H2]
+- **App/Project Version:** [e.g. v1.0.0]
 - **Browser:** [e.g. Chrome, Firefox, Safari]
-- **Browser Version:**
+- **Browser Version:** [e.g. Chrome 158]
 - **Device:** [e.g. Desktop, Laptop, Smartphone]
 
 ## Additional context
 
-Add any other context about the problem here.
+Add any other relevant information about the problem, possible causes, or steps already taken to resolve it.
 
-Add any other context about the problem here.

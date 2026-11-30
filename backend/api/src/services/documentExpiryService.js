@@ -8,7 +8,6 @@ const REMINDER_WINDOWS = [
   { days: 14, label: '14 days' },
   { days: 7, label: '7 days' },
 ];
-
 const DEFAULT_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const DOCS_PAGE_SIZE = 1000;
 const LOCK_KEY = 'document:expiry:worker:lock';

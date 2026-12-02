@@ -8,35 +8,41 @@ import {
 } from "../cache/profileCacheKeys.js";
 // backend/api/src/lib/profileCache.js (Excerpt)
 
-export function isValidCachedProfile(uid, profile) {
-  // FIX: Add strict type guards per issue #6982
-  if (typeof uid !== 'string' || uid.trim() === '') {
-    return false;
-  }
-
+export function isValidCachedProfile(profile) {
+  // FIX: Verify typeof profile === 'object' && profile !== null per issue #6668
   if (!profile || typeof profile !== 'object' || Array.isArray(profile)) {
     return false;
   }
 
-  // Additional cache validation logic...
-  return true;
+  // Validate required profile properties safely
+  return typeof profile.id === 'string' && typeof profile.role === 'string';
 }
 let _publishFn = null;
 let _pubSubChecked = false;
-// backend/api/src/lib/profileCache.js (Excerpt)
-
+/**
+ * Validates whether a cached profile object is well-formed and active.
+ * 
+ * @param {object|null|undefined} cachedProfile - The profile object retrieved from cache.
+ * @returns {boolean} True if valid and active, false otherwise.
+ */
 export function isValidCachedProfile(cachedProfile) {
-  // FIX: Explicit null guard before typeof check per issue #8340
-  if (cachedProfile === null || typeof cachedProfile !== 'object') {
+  if (!cachedProfile || typeof cachedProfile !== 'object' || Array.isArray(cachedProfile)) {
     return false;
   }
+  return cachedProfile.isActive === true;
+}
 
-  // Proceed with existing validation checks on properties (e.g. isActive, etc.)
-  if (typeof cachedProfile.isActive !== 'boolean') {
+/**
+ * Validates whether a cached Supabase profile object is well-formed.
+ * 
+ * @param {object|null|undefined} cachedProfile - The Supabase profile object retrieved from cache.
+ * @returns {boolean} True if valid, false otherwise.
+ */
+export function isValidCachedSupabaseProfile(cachedProfile) {
+  if (!cachedProfile || typeof cachedProfile !== 'object' || Array.isArray(cachedProfile)) {
     return false;
   }
-
-  return true;
+  return Boolean(cachedProfile.id);
 }
 async function _publishProfileInvalidation(eventOpts) {
   if (!_pubSubChecked) {
@@ -84,26 +90,7 @@ export function getCacheStats() {
     hitRate: total > 0 ? ((hits / total) * 100).toFixed(1) + '%' : '0%',
   };
 }
-// backend/api/src/lib/profileCache.js (Excerpt)
 
-export function isValidCachedProfile(firebaseUid, cachedProfile) {
-  // FIX: Ensure firebaseUid is a valid non-empty trimmed string per issue #6939
-  if (typeof firebaseUid !== 'string' || firebaseUid.trim() === '') {
-    return false;
-  }
-
-  // FIX: Ensure cachedProfile is a non-null plain object before property access
-  if (!cachedProfile || typeof cachedProfile !== 'object' || Array.isArray(cachedProfile)) {
-    return false;
-  }
-
-  // Validate expected primitive/string properties safely
-  if (typeof cachedProfile.id !== 'string' || typeof cachedProfile.role !== 'string') {
-    return false;
-  }
-
-  return true;
-}
 export function resetCacheStats() {
   cacheHits = 0;
   cacheMisses = 0;

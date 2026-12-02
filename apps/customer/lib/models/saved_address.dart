@@ -21,6 +21,9 @@ class SavedAddress {
   final String city;
   final String state;
   final String pincode;
+  final String? contactName;
+  final String? contactPhone;
+  final String? landmarkNotes;
   final double? latitude;
   final double? longitude;
   final bool isDefault;
@@ -33,6 +36,9 @@ class SavedAddress {
     required this.city,
     required this.state,
     required this.pincode,
+    this.contactName,
+    this.contactPhone,
+    this.landmarkNotes,
     this.latitude,
     this.longitude,
     required this.isDefault,
@@ -49,6 +55,9 @@ class SavedAddress {
       city: map['city'] as String,
       state: map['state'] as String,
       pincode: map['pincode'] as String,
+      contactName: map['contact_name'] as String?,
+      contactPhone: map['contact_phone'] as String?,
+      landmarkNotes: map['landmark_notes'] as String?,
       latitude: (map['latitude'] as num?)?.toDouble(),
       longitude: (map['longitude'] as num?)?.toDouble(),
       isDefault: map['is_default'] as bool? ?? false,
@@ -63,21 +72,37 @@ class SavedAddress {
       'city': city,
       'state': state,
       'pincode': pincode,
+      if (contactName != null) 'contact_name': contactName,
+      if (contactPhone != null) 'contact_phone': contactPhone,
+      if (landmarkNotes != null) 'landmark_notes': landmarkNotes,
       if (latitude != null) 'latitude': latitude,
       if (longitude != null) 'longitude': longitude,
       'is_default': isDefault,
     };
   }
 
-  SavedAddress copyWith({bool? isDefault}) {
+  SavedAddress copyWith({
+    String? label,
+    String? addressLine,
+    String? city,
+    String? state,
+    String? pincode,
+    String? contactName,
+    String? contactPhone,
+    String? landmarkNotes,
+    bool? isDefault,
+  }) {
     return SavedAddress(
       id: id,
       userId: userId,
-      label: label,
-      addressLine: addressLine,
-      city: city,
-      state: state,
-      pincode: pincode,
+      label: label ?? this.label,
+      addressLine: addressLine ?? this.addressLine,
+      city: city ?? this.city,
+      state: state ?? this.state,
+      pincode: pincode ?? this.pincode,
+      contactName: contactName ?? this.contactName,
+      contactPhone: contactPhone ?? this.contactPhone,
+      landmarkNotes: landmarkNotes ?? this.landmarkNotes,
       latitude: latitude,
       longitude: longitude,
       isDefault: isDefault ?? this.isDefault,

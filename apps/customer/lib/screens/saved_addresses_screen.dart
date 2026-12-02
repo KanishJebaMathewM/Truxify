@@ -63,6 +63,12 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
   }
 
   Future<void> _showAddDialog() async {
+    if (_addresses.length >= AddressValidator.maxAddresses) {
+      _showError(
+        'Maximum limit of ${AddressValidator.maxAddresses} saved addresses reached.',
+      );
+      return;
+    }
     final result = await showModalBottomSheet<SavedAddress>(
       context: context,
       isScrollControlled: true,
@@ -75,6 +81,23 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
         await _load();
       } catch (e) {
         _showError('Failed to save address.');
+      }
+    }
+  }
+
+  Future<void> _showEditDialog(SavedAddress existing) async {
+    final result = await showModalBottomSheet<SavedAddress>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _AddAddressSheet(existing: existing),
+    );
+    if (result != null) {
+      try {
+        await _repo.update(result);
+        await _load();
+      } catch (e) {
+        _showError('Failed to update address.');
       }
     }
   }
@@ -147,6 +170,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                               address: address,
                               icon: _iconForLabel(address.label),
                               onTap: () => _setDefault(address),
+                              onEdit: () => _showEditDialog(address),
                               onDelete: () => _delete(address),
                             );
                           },
@@ -177,12 +201,14 @@ class _AddressCard extends StatelessWidget {
     required this.address,
     required this.icon,
     required this.onTap,
+    required this.onEdit,
     required this.onDelete,
   });
 
   final SavedAddress address;
   final IconData icon;
   final VoidCallback onTap;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   @override
@@ -258,10 +284,38 @@ class _AddressCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if ((address.contactName ?? '').isNotEmpty ||
+                      (address.contactPhone ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      [address.contactName, address.contactPhone]
+                          .where((s) => s != null && s.isNotEmpty)
+                          .join(' · '),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: TruxifyColors.adaptiveSecondaryText(context),
+                          ),
+                    ),
+                  ],
+                  if ((address.landmarkNotes ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Landmark: ${address.landmarkNotes}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: TruxifyColors.adaptiveSecondaryText(context),
+                          ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ],
               ),
             ),
             const SizedBox(width: 8),
+            IconButton(
+              icon: const Icon(Icons.edit_outlined, size: 20),
+              onPressed: onEdit,
+              tooltip: 'Edit',
+            ),
             if (isDefault)
               const Icon(Icons.check_circle_rounded, color: TruxifyColors.accent, size: 24)
             else
@@ -281,7 +335,9 @@ class _AddressCard extends StatelessWidget {
 // ── Add address bottom sheet ──────────────────────────────────────────────────
 
 class _AddAddressSheet extends StatefulWidget {
-  const _AddAddressSheet();
+  const _AddAddressSheet({this.existing});
+
+  final SavedAddress? existing;
 
   @override
   State<_AddAddressSheet> createState() => _AddAddressSheetState();
@@ -294,8 +350,28 @@ class _AddAddressSheetState extends State<_AddAddressSheet> {
   final _cityCtrl = TextEditingController();
   final _stateCtrl = TextEditingController();
   final _pincodeCtrl = TextEditingController();
+  final _contactNameCtrl = TextEditingController();
+  final _contactPhoneCtrl = TextEditingController();
+  final _landmarkCtrl = TextEditingController();
   bool _setAsDefault = false;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existing;
+    if (existing != null) {
+      _labelCtrl.text = existing.label;
+      _lineCtrl.text = existing.addressLine;
+      _cityCtrl.text = existing.city;
+      _stateCtrl.text = existing.state;
+      _pincodeCtrl.text = existing.pincode;
+      _contactNameCtrl.text = existing.contactName ?? '';
+      _contactPhoneCtrl.text = existing.contactPhone ?? '';
+      _landmarkCtrl.text = existing.landmarkNotes ?? '';
+      _setAsDefault = existing.isDefault;
+    }
+  }
 
   @override
   void dispose() {
@@ -304,6 +380,9 @@ class _AddAddressSheetState extends State<_AddAddressSheet> {
     _cityCtrl.dispose();
     _stateCtrl.dispose();
     _pincodeCtrl.dispose();
+    _contactNameCtrl.dispose();
+    _contactPhoneCtrl.dispose();
+    _landmarkCtrl.dispose();
     super.dispose();
   }
 
@@ -311,16 +390,18 @@ class _AddAddressSheetState extends State<_AddAddressSheet> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
 
-    // We don't have userId here — the repository's requireUserId handles it.
-    // Pass a placeholder; the repo fills user_id from auth.
+    final existing = widget.existing;
     final address = SavedAddress(
-      id: '',
-      userId: '',
+      id: existing?.id ?? '',
+      userId: existing?.userId ?? '',
       label: _labelCtrl.text.trim(),
       addressLine: _lineCtrl.text.trim(),
       city: _cityCtrl.text.trim(),
       state: _stateCtrl.text.trim(),
       pincode: _pincodeCtrl.text.trim(),
+      contactName: _contactNameCtrl.text.trim(),
+      contactPhone: _contactPhoneCtrl.text.trim(),
+      landmarkNotes: _landmarkCtrl.text.trim(),
       isDefault: _setAsDefault,
     );
 
@@ -330,6 +411,7 @@ class _AddAddressSheetState extends State<_AddAddressSheet> {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).viewInsets.bottom;
+    final isEditing = widget.existing != null;
 
     return Container(
       decoration: BoxDecoration(
@@ -337,45 +419,70 @@ class _AddAddressSheetState extends State<_AddAddressSheet> {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottom),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Text('Add New Address',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _Field(ctrl: _labelCtrl, label: 'Label', hint: 'e.g. Home, Office, Warehouse'),
-            const SizedBox(height: 12),
-            _Field(ctrl: _lineCtrl, label: 'Address Line', hint: 'Street / building / area'),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(child: _Field(ctrl: _cityCtrl, label: 'City', hint: 'City')),
-              const SizedBox(width: 12),
-              Expanded(child: _Field(ctrl: _stateCtrl, label: 'State', hint: 'State')),
-            ]),
-            const SizedBox(height: 12),
-            _Field(
-              ctrl: _pincodeCtrl,
-              label: 'Pincode',
-              hint: '6-digit pincode',
-              keyboardType: TextInputType.number,
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) return 'Required';
-                if (v.trim().length != 6) return 'Must be 6 digits';
-                return null;
-              },
-            ),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Text(isEditing ? 'Edit Address' : 'Add New Address',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _Field(ctrl: _labelCtrl, label: 'Label', hint: 'e.g. Home, Office, Warehouse'),
+              const SizedBox(height: 12),
+              _Field(ctrl: _lineCtrl, label: 'Address Line', hint: 'Street / building / area'),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: _Field(ctrl: _cityCtrl, label: 'City', hint: 'City')),
+                const SizedBox(width: 12),
+                Expanded(child: _Field(ctrl: _stateCtrl, label: 'State', hint: 'State')),
+              ]),
+              const SizedBox(height: 12),
+              _Field(
+                ctrl: _pincodeCtrl,
+                label: 'Pincode',
+                hint: '6-digit pincode',
+                keyboardType: TextInputType.number,
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) return 'Required';
+                  if (v.trim().length != 6) return 'Must be 6 digits';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              _Field(ctrl: _contactNameCtrl, label: 'Contact Person', hint: 'Full name'),
+              const SizedBox(height: 12),
+              _Field(
+                ctrl: _contactPhoneCtrl,
+                label: 'Phone Number',
+                hint: '10-digit mobile number',
+                keyboardType: TextInputType.phone,
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) return 'Required';
+                  final digits = v.trim().replaceAll(RegExp(r'[^0-9]'), '');
+                  if (digits.length < 10 || digits.length > 15) {
+                    return 'Enter a valid 10-15 digit phone number';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              _Field(
+                ctrl: _landmarkCtrl,
+                label: 'Landmark Notes (Optional)',
+                hint: 'Near gate 2, opposite weighbridge',
+                validator: (_) => null,
+              ),
             const SizedBox(height: 8),
             SwitchListTile.adaptive(
               value: _setAsDefault,
@@ -390,6 +497,7 @@ class _AddAddressSheetState extends State<_AddAddressSheet> {
               onPressed: _saving ? null : _submit,
             ),
           ],
+        ),
         ),
       ),
     );

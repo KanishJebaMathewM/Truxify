@@ -58,6 +58,24 @@ class AddressRepository {
     }
   }
 
+  /// Update an existing address owned by the logged-in user.
+  Future<SavedAddress> update(SavedAddress address) async {
+    final userId = SupabaseService.requireUserId();
+    final payload = address.toMap()..['user_id'] = userId;
+    final row = await SupabaseService.client
+        .from(_table)
+        .update(payload)
+        .eq('id', address.id)
+        .eq('user_id', userId)
+        .select()
+        .single();
+    final savedAddress = SavedAddress.fromMap(row);
+    if (address.isDefault) {
+      await _clearDefaults(userId, exceptId: savedAddress.id);
+    }
+    return savedAddress;
+  }
+
   /// Delete an address by ID.
   Future<void> delete(String addressId) async {
     final userId = SupabaseService.requireUserId();
@@ -81,7 +99,7 @@ class AddressRepository {
 }
 
 class AddressValidator {
-  static const int maxAddresses = 20;
+  static const int maxAddresses = 25;
   static const int minLength = 5;
   static const int maxLength = 500;
 

@@ -6,6 +6,7 @@ import '../models/app_models.dart';
 import '../services/marketplace_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/pending_sync_indicator.dart';
 
 class ActiveTripScreen extends StatefulWidget {
   final Trip trip;
@@ -269,6 +270,7 @@ class _ActiveTripScreenState extends State<ActiveTripScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const PendingSyncIndicator(),
             // 1. Trip Summary Hero Card
             Container(
               width: double.infinity,

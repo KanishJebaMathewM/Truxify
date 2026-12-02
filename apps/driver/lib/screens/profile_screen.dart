@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../controllers/app_controller.dart';
 import '../providers/text_scale_provider.dart';
 import '../core/app_routes.dart';
+import 'data_privacy_screen.dart';
 import '../core/config.dart';
 import '../data/mock_data.dart';
 import '../l10n/app_localizations.dart';
@@ -1264,6 +1265,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   trailing: Icon(Icons.chevron_right_rounded,
                       color: TruxifyColors.adaptiveSecondaryText(context)),
                   onTap: () => _showAboutSheet(context),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.privacy_tip_outlined),
+                  title: Text(
+                    'Data & Privacy',
+                    style: GoogleFonts.dmSans(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Retention limits, JSON export & account deletion',
+                    style: GoogleFonts.dmSans(
+                      fontSize: 12,
+                      color: TruxifyColors.adaptiveSecondaryText(context),
+                    ),
+                  ),
+                  trailing: Icon(Icons.chevron_right_rounded,
+                      color: TruxifyColors.adaptiveSecondaryText(context)),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const DataPrivacyScreen(),
+                    ),
+                  ),
                 ),
               ],
             ),

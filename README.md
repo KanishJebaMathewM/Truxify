@@ -243,6 +243,17 @@ Having problems with local setup or development?
 
 👉 [Read the Local Development Troubleshooting Guide](docs/troubleshooting.md)
 
+## 📖 Operational Runbooks
+
+Step-by-step incident response guides for operators are maintained in `docs/runbooks/`:
+
+- [Stuck Escrow](docs/runbooks/stuck-escrow.md)
+- [Frozen Dispute Past 24 Hours](docs/runbooks/frozen-dispute-24h.md)
+- [Event Consumer Lag & Reclaimed Events](docs/runbooks/event-consumer-lag-reclaimed-events.md)
+- [ML Rollback After Failed Retraining](docs/runbooks/ml-rollback.md)
+- [Database Restore](docs/runbooks/database-restore.md)
+- [New Runbook Template](docs/runbooks/TEMPLATE.md)
+
 ## 🚀 Getting Started
 Note: Truxify is in active development (Phase 2). The core platform features are the current focus.
 

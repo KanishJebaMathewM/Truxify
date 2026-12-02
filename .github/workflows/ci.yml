@@ -141,6 +141,13 @@ jobs:
         working-directory: blockchain
         run: npx hardhat test
 
+      - name: Run escrow invariant & fuzz tests (fixed seed)
+        working-directory: blockchain
+        env:
+          ESCROW_FUZZ_SEED: "14931"
+          ESCROW_FUZZ_RUNS: "50"
+        run: npx hardhat test test/TruxifyEscrow.invariants.test.js
+
       - name: Verify backend ABI selectors match compiled contract
         run: bash scripts/check-escrow-abi.sh
 

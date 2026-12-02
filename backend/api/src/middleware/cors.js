@@ -1,33 +1,27 @@
 import cors from "cors";
-import logger from "./logger.js";
-// backend/api/src/middleware/cors.js (Excerpt)
 
-import logger from './logger.js';
+function parseAllowedOrigins(value) {
+  return String(value || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter((origin) => {
+      if (!origin) return false;
+      if (origin === "*") return true;
+      try {
+        const parsed = new URL(origin);
+        return parsed.protocol === "http:" || parsed.protocol === "https:";
+      } catch {
+        return false;
+      }
+    });
+}
+
+// ALLOWED_ORIGINS is the single source of truth for browser origins. Keeping
+// the parsed list at module scope prevents every CORS decision from rebuilding
+// it and, more importantly, avoids referencing the previously undefined global.
+export const allowedOrigins = parseAllowedOrigins(process.env.ALLOWED_ORIGINS);
 
 // Inside CORS origin validation logic:
-try {
-  // ... origin parsing / regex matching logic ...
-} catch (err) {
-  // FIX: Bind error variable and add structured warning per issue #8342
-  logger.warn({ err }, '[CORS] Failed to parse or validate request origin; falling back to deny/default');
-  return false;
-}
-const allowedOrigins = (process.env.ALLOWED_ORIGINS || "")
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter((origin) => {
-    if (!origin) return false;
-    try {
-      const parsed = new URL(origin);
-      return parsed.protocol === "http:" || parsed.protocol === "https:";
-    } catch (err) {
-      logger.warn('[CORS] Origin check failed:', err);
-      return false;
-    }
-  });
-// backend/api/src/middleware/cors.js (Excerpt)
-
-const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(',') || ['*'];
 
 export const corsOptionsDelegate = (req, callback) => {
   const rawOrigin = req.header('Origin');

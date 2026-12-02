@@ -5,37 +5,6 @@ import { AppError, UnauthorizedError, ValidationError } from '../utils/errors.js
 import notificationService from '../services/notificationService.js';
 
 const VALID_PLATFORMS = ['android', 'ios', 'web'];
-// backend/api/src/controllers/deviceController.js (Excerpt)
-
-async function registerDevice(req, res, next) {
-  try {
-    const { userId, fcmToken, deviceInfo } = req.body;
-
-    if (!userId || !fcmToken) {
-      return res.status(400).json({
-        success: false,
-        error: 'INVALID_REQUEST',
-        message: 'userId and fcmToken are required.'
-      });
-    }
-
-    // 1. Save or update device in user_devices table
-    await deviceService.saveUserDevice(userId, fcmToken, deviceInfo);
-
-    // 2. Synchronize fcm_token in profiles table BEFORE sending response
-    await profileService.updateProfileFcmToken(userId, fcmToken);
-
-    // 3. Return success response only after both operations succeed
-    return res.status(200).json({
-      success: true,
-      message: 'Device registered and profile synchronized successfully.'
-    });
-  } catch (error) {
-    next(error);
-  }
-}
-
-export { registerDevice };
 function validateFcmToken(token) {
   if (!token || typeof token !== 'string') return 'fcmToken must be a non-empty string';
   if (token.length < 10 || token.length > 4096) return 'fcmToken length must be between 10 and 4096';
@@ -327,10 +296,16 @@ export async function getDevicePlatforms(req, res, next) {
  */
 export async function pruneDevices(req, res, next) {
   try {
-    // Default to 30 days if not specified in query params
-    const days = parseInt(req.query.days, 10) || 30;
-    
-    if (days < 1 || days > 365) {
+    // Default to 30 days only when the parameter is absent. A present but
+    // invalid value must be rejected; `parseInt(...) || 30` treated 0 and
+    // non-numeric input as the default and could delete rows with a much
+    // shorter retention window than the caller requested.
+    const rawDays = req.query?.days;
+    const days = rawDays === undefined
+      ? 30
+      : (/^\d+$/.test(String(rawDays)) ? Number(rawDays) : NaN);
+
+    if (!Number.isInteger(days) || days < 1 || days > 365) {
       return res.status(400).json({
         success: false,
         error: 'Days parameter must be between 1 and 365'

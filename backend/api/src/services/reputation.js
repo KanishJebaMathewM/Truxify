@@ -22,7 +22,6 @@
 import { ethers } from "ethers";
 import logger from "../middleware/logger.js";
 import { measureExecution } from "../core/performanceMetrics.js";
-
 // Safe math utilities for reputation calculations.
 
 // Minimal ABI — only the subset the backend needs to call.
@@ -35,7 +34,6 @@ const REPUTATION_ABI = [
 ];
 /** @type {ethers.Contract | null} */
 export let reputationContract = null;
-
 /**
  * Initialises or resets the Reputation contract client.
  * Exposed for testing and runtime reconfiguration.

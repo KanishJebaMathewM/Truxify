@@ -3,15 +3,16 @@
  * and thread management for driver-customer communication.
  */
 
+import crypto from 'crypto';
 import { supabaseAdmin, redisClient } from '../config/db.js';
 import logger from '../middleware/logger.js';
 import { encryptMessage, decryptMessage } from '../lib/chatEncryption.js';
 import { enqueueOfflineMessage } from '../lib/messageQueue.js';
+import { getChatEncryptionSecret } from '../config/chatEncryptionSecret.js';
 
 const CHAT_RATE_LIMIT_PREFIX = 'chat:rate:';
 const RATE_LIMIT_WINDOW_SEC = 60;
 const MAX_MESSAGES_PER_WINDOW = 60;
-const ENCRYPTION_SECRET = process.env.CHAT_ENCRYPTION_SECRET || 'truxify-default-chat-secret-change-me';
 
 function parseAttachmentContent(raw) {
     try {
@@ -57,7 +58,7 @@ export async function saveChatMessage({ orderId, senderId, senderRole, type, con
     if (!supabaseAdmin) throw new Error('Supabase not configured');
 
     const encryptedContent = type === 'text'
-        ? encryptMessage(content, ENCRYPTION_SECRET)
+        ? encryptMessage(content, getChatEncryptionSecret())
         : content; // Images/locations are URLs/JSON, not encrypted the same way
 
     const { data, error } = await supabaseAdmin
@@ -97,6 +98,8 @@ export async function saveChatMessage({ orderId, senderId, senderRole, type, con
 export async function getChatHistory(orderId, limit = 50, before = null) {
     if (!supabaseAdmin) throw new Error('Supabase not configured');
 
+    limit = Number.isInteger(limit) ? Math.min(Math.max(limit, 1), 100) : 50;
+
     let query = supabaseAdmin
         .from('chat_messages')
         .select('id, order_id, sender_id, sender_role, message_type, encrypted_content, is_read, created_at')
@@ -104,7 +107,7 @@ export async function getChatHistory(orderId, limit = 50, before = null) {
         .order('created_at', { ascending: false })
         .limit(limit);
 
-    if (before) {
+    if (before && !Number.isNaN(Date.parse(before))) {
         query = query.lt('created_at', before);
     }
 
@@ -122,7 +125,7 @@ export async function getChatHistory(orderId, limit = 50, before = null) {
         senderRole: msg.sender_role,
         type: msg.message_type,
         content: msg.message_type === 'text'
-            ? decryptMessage(msg.encrypted_content, ENCRYPTION_SECRET)
+            ? decryptMessage(msg.encrypted_content, getChatEncryptionSecret())
             : parseAttachmentContent(msg.encrypted_content),
         isRead: msg.is_read,
         timestamp: msg.created_at

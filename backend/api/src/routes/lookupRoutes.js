@@ -1,7 +1,6 @@
 import express from 'express';
 import { supabase, redisClient } from '../config/db.js';
 import logger from '../middleware/logger.js';
-
 const router = express.Router();
 const CACHE_TTL_SEC = 3600; // 1 hour for L2 Redis
 const L1_TTL_MS = 300 * 1000; // 5 minutes for L1 Memory Cache

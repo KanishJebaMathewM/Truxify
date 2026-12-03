@@ -55,7 +55,8 @@ android {
 
     buildTypes {
         release {
-           // Release builds require the production keystore configured in key.properties.                          signingConfig = signingConfigs.getByName("release")
+           // Release builds require the production keystore configured in key.properties.
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }

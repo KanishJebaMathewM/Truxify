@@ -1,6 +1,5 @@
-﻿import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { sanitizeUploadFilename, checkContentLength } from '../../src/lib/uploadFilename.js'
-
 describe('uploadFilename utilities', () => {
   describe('sanitizeUploadFilename', () => {
     it('should return fallback for null, undefined, or empty input', () => {

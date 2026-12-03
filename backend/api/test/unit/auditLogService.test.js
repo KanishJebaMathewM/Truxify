@@ -5,7 +5,6 @@ const mockAppendFile = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 vi.mock('fs/promises', () => ({
   appendFile: mockAppendFile,
 }))
-
 const mockLogger = vi.hoisted(() => ({
   error: vi.fn(),
   info: vi.fn(),

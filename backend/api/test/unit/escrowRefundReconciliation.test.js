@@ -3,8 +3,6 @@
  *
  * Run with:  npm run test:unit -- test/unit/escrowRefundReconciliation.test.js
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-
 // Module-level mocks: hoisted so vi.mock factories can reference them via closure
 const mocks = vi.hoisted(() => ({
   redisSet: vi.fn(),

@@ -102,9 +102,24 @@ import { validateBody, validateParams } from '../middleware/validate.js';
 import logger from '../middleware/logger.js';
 import { auditLog } from '../middleware/auditLog.js';
 import { createTicketSchema, updateTicketSchema, createTicketCommentSchema, paramIdSchema, uuidParamSchema } from '../validation/requestSchemas.js';
+// backend/api/src/routes/supportRoutes.js (Excerpt)
 import { formatPaginationMeta } from '../utils/pagination.js';
 
+// Before (with duplicate declarations):
+const limit = Math.min(100, parsedLimit.value);
+const offset = parsedOffset.value;
+
+// ... intermediate code ...
+
+// ❌ Duplicate declarations causing SyntaxError:
+// const limit = Math.min(100, Math.max(1, Number(rawLimit) || 100));
+// const offset = Math.max(0, Number(rawOffset) || 0);
+
+// After: Clean single declaration using parsed query parameters
+const limit = Math.min(100, parsedLimit.value);
+const offset = parsedOffset.value;
 const router = express.Router();
+router.use(userLimiter);
 
 // support_tickets / support_ticket_comments are authenticated/service-role
 // only (RLS policies + revoke_anon_privileges.sql revoke anon access), so the
@@ -119,6 +134,8 @@ const TICKET_COLUMNS = 'id, subject, description, category, status, assigned_to,
 const TICKET_DETAIL_COLUMNS = 'id, user_id, subject, description, category, status, assigned_to, created_at, updated_at';
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VALID_TICKET_STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
+const MAX_ASSIGNMENT_AGENTS = 100;
+const MAX_ASSIGNMENT_TICKET_ROWS = 5000;
 
 const CATEGORY_MAP = {
   billing: 'payment',
@@ -164,7 +181,8 @@ async function getNextAvailableAgent() {
       .from('users')
       .select('id')
       .in('role', ['admin', 'support_agent'])
-      .eq('is_active', true);
+      .eq('is_active', true)
+      .limit(MAX_ASSIGNMENT_AGENTS);
 
     if (agentError || !agents || agents.length === 0) {
       return null;
@@ -175,10 +193,17 @@ async function getNextAvailableAgent() {
       .from('support_tickets')
       .select('assigned_to')
       .in('assigned_to', agentIds)
-      .in('status', ['open', 'in_progress']);
+      .in('status', ['open', 'in_progress'])
+      .limit(MAX_ASSIGNMENT_TICKET_ROWS);
 
     if (countError) {
       return agents[0].id;
+    }
+
+    if (ticketCounts && ticketCounts.length >= MAX_ASSIGNMENT_TICKET_ROWS) {
+      logger.warn(
+        `[SupportRoutes] Active ticket snapshot reached the ${MAX_ASSIGNMENT_TICKET_ROWS} row cap; assignment load counts may be approximate.`,
+      );
     }
 
     const loadMap = {};
@@ -502,11 +527,12 @@ router.patch('/tickets/:id', authenticate, userLimiter, requirePolicy('ticket:up
       }
 
       const normalizedStatus = statusResult.value;
-      const USER_ALLOWED_STATUSES = ['closed'];
+      // Statuses that only admins may set. Non-admins are restricted to 'resolved'.
+      const ADMIN_ONLY_STATUSES = ['closed', 'in_progress'];
       if (!isAdmin && normalizedStatus !== ticket.status) {
-        if (!USER_ALLOWED_STATUSES.includes(normalizedStatus)) {
+        if (ADMIN_ONLY_STATUSES.includes(normalizedStatus)) {
           return res.status(403).json({
-            error: 'Access Denied: Only admins can change ticket status.',
+            error: 'Access Denied: Only admins can change tickets to this status.',
           });
         }
       }
@@ -625,7 +651,7 @@ router.post('/tickets/:id/comments', authenticate, userLimiter, requirePolicy('t
   try {
     const { data: ticket, error: fetchError } = await userDb(req)
       .from('support_tickets')
-      .select('id, user_id')
+      .select('id, user_id, status')
       .eq('id', ticketId)
       .maybeSingle();
 

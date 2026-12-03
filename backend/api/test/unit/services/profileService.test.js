@@ -52,6 +52,7 @@ import {
   sanitizeProfilePii,
   ProfileService,
 } from '../../../src/services/profileService.js';
+import logger from '../../../src/middleware/logger.js';
 
 describe('ProfileService', () => {
   beforeEach(() => {
@@ -127,14 +128,26 @@ describe('ProfileService', () => {
       expect(profileCacheRef.getCachedSupabaseProfile).not.toHaveBeenCalled();
     });
 
-    it('reads the database independently of authentication cache availability', async () => {
-      profileCacheRef.getCachedSupabaseProfile.mockRejectedValueOnce(new Error('Redis connection error'));
-      const dbData = { id: 'user-123', full_name: 'DB User' };
-      mockMaybeSingle.mockResolvedValueOnce({ data: dbData, error: null });
+    it('does not emit debug logs while reading the full profile', async () => {
+      mockMaybeSingle.mockResolvedValueOnce({
+        data: { id: 'user-123', full_name: 'DB User' },
+        error: null,
+      });
 
-      const result = await getProfile('user-123');
-      expect(result).toEqual(dbData);
-      expect(mockFrom).toHaveBeenCalledWith('profiles');
+      await getProfile('user-123');
+
+      expect(logger.debug).not.toHaveBeenCalled();
+    });
+
+    it('does not read the authentication cache for full profiles', async () => {
+      mockMaybeSingle.mockResolvedValueOnce({
+        data: { id: 'user-123', full_name: 'DB User' },
+        error: null,
+      });
+
+      await getProfile('user-123');
+
+      expect(profileCacheRef.getCachedSupabaseProfile).not.toHaveBeenCalled();
     });
 
     it('returns profile from database without overwriting the authentication cache', async () => {

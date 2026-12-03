@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import crypto from 'crypto'
 import { TrackingTokenService } from '../../src/services/trackingTokenService.js'
-
 function createMockSupabase(store = {}) {
   const calls = []
   return {

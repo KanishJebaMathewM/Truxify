@@ -163,7 +163,6 @@ import { requireIdempotency } from '../middleware/idempotency.js';
 // NOTE: In a real project, you'd likely move all handlers to driverController.js.
 // Here, we are merging into the router file. I will assume the existence of 
 // driverController.js as per the new snippet.
-
 import driverController from '../controllers/driverController.js'; 
 
 // Reuse one caller-scoped client per request without sharing credentials
@@ -185,7 +184,6 @@ const router = express.Router();
 const hosStatusSchema = z.object({
   status: z.enum(['off_duty', 'on_duty', 'driving', 'resting'])
 });
-
 // ============================================================================
 // ACTIVE DRIVERS (B2B, consumed by the n8n document-integrity workflow)
 // ============================================================================
@@ -301,7 +299,6 @@ function requireDriverRole(req, res, next) {
   }
   next();
 }
-
 function parseIntegerQuery(value) {
   if (value === undefined) return undefined;
   if (!/^\d+$/.test(String(value))) return NaN;
@@ -1642,7 +1639,7 @@ async function handleDriverEarningsAndStatement(req, res, filename, errorLabel) 
         drop_address: trip.drop_address,
         pickup_date: trip.pickup_date,
         base_freight: baseFreight,
-        platform_fee: platformFee;
+        platform_fee: platformFee,
         toll_estimate: tollEstimate,
         net_earnings: netEarnings,
         status: trip.status
@@ -1650,7 +1647,6 @@ async function handleDriverEarningsAndStatement(req, res, filename, errorLabel) 
     });
 
     // Apply sorting before formatting output
-    avg_earning_per_km: totalKm > 0 ? totalNetEarnings / totalKm : 0,
     if (sort_by === 'net_earnings') {
       tripsList.sort((a, b) => (b.net_earnings - a.net_earnings) || new Date(b.pickup_date) - new Date(a.pickup_date));
     } else if (sort_by === 'base_freight') {

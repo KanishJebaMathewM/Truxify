@@ -1,11 +1,9 @@
 import { z } from 'zod';
 import { VALID_LANGUAGES } from '../schemas/profile.js';
-
 // Generic field validation helpers
 function isValidPhone(phone) {
   return /^\+?[\d\s\-()]{7,15}$/.test(phone);
 }
-
 const coerceNumber = (schema) => z.preprocess(
   (val) => {
     if (val === undefined || val === null || val === '') {

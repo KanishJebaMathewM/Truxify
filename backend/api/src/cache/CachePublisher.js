@@ -14,12 +14,11 @@
  *   - If Redis is unavailable, publish/subscribe becomes a no-op.
  *   - If the subscriber disconnects, it reconnects automatically (ioredis built-in).
  */
-
+import logger from '../middleware/logger.js';
 import Redis from 'ioredis';
 import { CacheNamespace } from './CacheNamespace.js';
 import { CacheKeyBuilder } from './CacheKeyBuilder.js';
 import { createCacheEvent, serializeCacheEvent, CacheEventType } from './CacheEvent.js';
-import logger from '../middleware/logger.js';
 
 let subscriber = null;
 let publishClient = null;

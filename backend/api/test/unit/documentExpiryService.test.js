@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Comprehensive Unit Tests for backend/api/src/services/documentExpiryService.js
  *
  * Covers:
@@ -11,7 +11,6 @@
  * - Background worker timer intervals, deduplication, and cleanup
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-
 const mocks = vi.hoisted(() => ({
   supabaseAdmin: {
     from: vi.fn(),
@@ -339,8 +338,10 @@ describe('DocumentExpiryService Comprehensive Test Suite', () => {
       await processDocumentExpiryBatch()
 
       expect(mocks.logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({
+          err: expect.objectContaining({ message: 'Supabase network latency exceeded' }),
+        }),
         expect.stringContaining('[document-expiry] Failed to query documents for 30 days window:'),
-        'Supabase network latency exceeded',
       )
     })
 
@@ -359,8 +360,11 @@ describe('DocumentExpiryService Comprehensive Test Suite', () => {
       await processDocumentExpiryBatch()
 
       expect(mocks.logger.error).toHaveBeenCalledWith(
-        '[document-expiry] Failed to send notification for document doc-err-1:',
-        'Push notification gateway 503',
+        expect.objectContaining({
+          docId: 'doc-err-1',
+          err: expect.objectContaining({ message: 'Push notification gateway 503' }),
+        }),
+        expect.stringContaining('[document-expiry] Failed to send notification for document doc-err-1:'),
       )
       expect(mocks.sendPushNotification).toHaveBeenCalledTimes(2)
       expect(mocks.logger.info).toHaveBeenCalledWith(

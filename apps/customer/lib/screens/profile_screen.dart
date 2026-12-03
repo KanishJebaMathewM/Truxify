@@ -23,6 +23,7 @@ import 'login_screen.dart';
 import 'my_documents_screen.dart';
 import 'payment_methods_screen.dart';
 import 'saved_addresses_screen.dart';
+import 'webhooks_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -450,9 +451,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     icon: Icons.location_on_rounded,
                     label: AppLocalizations.of(context)!.savedAddresses,
                     trailing: _defaultAddressLabel,
-                    showDivider: false,
+                    showDivider: true,
                     onTap: () => Navigator.of(context).push(AppPageRoute(
                         builder: (_) => const SavedAddressesScreen())),
+                  ),
+                  MenuItem(
+                    icon: Icons.webhook_rounded,
+                    label: 'Order Webhooks',
+                    showDivider: false,
+                    onTap: () => Navigator.of(context).push(AppPageRoute(
+                        builder: (_) => const WebhooksScreen())),
                   ),
                   MenuItem(
                     icon: Icons.account_balance_wallet_rounded,

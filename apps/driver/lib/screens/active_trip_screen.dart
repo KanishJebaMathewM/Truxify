@@ -4,8 +4,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/app_models.dart';
 import '../services/marketplace_repository.dart';
+import '../services/route_poi_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/route_poi_sheet.dart';
 
 class ActiveTripScreen extends StatefulWidget {
   final Trip trip;
@@ -348,6 +350,32 @@ class _ActiveTripScreenState extends State<ActiveTripScreen> {
                         ],
                       ),
                       const Spacer(),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          showModalBottomSheet<void>(
+                            context: context,
+                            isScrollControlled: true,
+                            builder: (_) => const RoutePoiSheet(
+                              waypoints: [
+                                RouteWaypoint(lat: 19.2967, lng: 73.0631),
+                                RouteWaypoint(lat: 18.7557, lng: 73.7647),
+                              ],
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.local_gas_station_rounded, size: 16),
+                        label: const Text('Stops'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white54),
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       ElevatedButton.icon(
                         onPressed: _openGoogleMapsWithWaypoints,
                         icon: const Icon(Icons.navigation_rounded, size: 18),

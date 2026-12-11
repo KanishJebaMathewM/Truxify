@@ -103,7 +103,7 @@ export function validatePagination(options = {}) {
   return (req, res, next) => {
     // 1. Parse limit
     let limit = defaultLimit;
-    if (req.query.limit) {
+    if (req.query.limit !== undefined) {
       const parsed = parseInteger(req.query.limit);
       if (Number.isFinite(parsed) && parsed > 0) {
         limit = Math.min(parsed, maxLimit);
@@ -114,7 +114,7 @@ export function validatePagination(options = {}) {
 
     // 2. Parse offset (or page)
     let offset = defaultOffset;
-if (req.query.offset) {
+if (req.query.offset !== undefined) {
   const rawOffset = String(req.query.offset);
 
   if (!/^-?\d+$/.test(rawOffset)) {
@@ -127,7 +127,7 @@ if (req.query.offset) {
     return res.status(400).json({ error: 'Invalid offset parameter' });
   }
   offset = Math.min(parsed, maxOffset);
-} else if (req.query.page) {
+} else if (req.query.page !== undefined) {
       const parsedPage = parseInteger(req.query.page);
       if (parsedPage !== null && parsedPage < 1) {
         return res.status(400).json({ error: 'Invalid page parameter: must be >= 1' });

@@ -49,6 +49,8 @@ services:
       SHARD_WEST_DB: truxify_west
       SHARD_WEST_USER: postgres
       SHARD_PASSWORD_WEST: ${SHARD_PASSWORD:?SHARD_PASSWORD is required}
+      # API key auth for backend-to-backend endpoints (n8n workflows)
+      VALID_API_KEYS: ${VALID_API_KEYS}
       # Malware scanning
       CLAMAV_HOST: clamav
       CLAMAV_PORT: "3310"
@@ -107,7 +109,7 @@ services:
       start_period: 30s
 
   osrm:
-    image: osrm/osrm-backend:latest
+    image: osrm/osrm-backend:v5.27.1
     container_name: truxify-osrm
     volumes:
       - ./osrm-data:/data
@@ -250,23 +252,29 @@ services:
   #   restart: unless-stopped
 
   n8n:
-    image: docker.n8n.io/n8nio/n8n:latest
+    image: n8nio/n8n:latest
     container_name: truxify-n8n
     ports:
       - "5678:5678"
     environment:
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=${N8N_USER:-admin}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_PASSWORD:-changeme}
+      - WEBHOOK_URL=http://n8n:5678/
       - N8N_HOST=${N8N_HOST:-localhost}
       - N8N_PORT=5678
       - N8N_PROTOCOL=http
       - NODE_ENV=development
-      - WEBHOOK_URL=http://localhost:5678/
       - INTERNAL_RELAYER_KEY=${INTERNAL_RELAYER_KEY:-local_relayer_secret}
       - ML_API_KEY=${ML_API_KEY:-local_ml_secret}
       - ML_ENGINE_URL=http://ml-engine:8000
       - BACKEND_API_URL=${BACKEND_API_URL:-http://api:5000}
+      - VALID_API_KEYS=${VALID_API_KEYS}
       - ADMIN_ALERT_EMAIL=${ADMIN_ALERT_EMAIL:-admin@localhost}
     volumes:
       - n8n_data:/home/node/.n8n
+    depends_on:
+      - api
     healthcheck:
       test: ["CMD-SHELL", "wget --spider -q http://localhost:5678/healthz || exit 1"]
       interval: 30s

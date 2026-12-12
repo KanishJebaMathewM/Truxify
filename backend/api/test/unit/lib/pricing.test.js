@@ -5,8 +5,6 @@ import {
   convertKmToMiles,
   guardNonNegative,
 } from '../../../src/lib/pricing.js';
-
-// Note: sanitizePrice uses MIN_FREIGHT_PAISa/MAX_FREIGHT_PAISa which are not
 // exported; tested indirectly through integration tests.
 
 describe('haversineKm', () => {

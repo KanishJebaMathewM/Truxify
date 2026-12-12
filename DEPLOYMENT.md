@@ -28,6 +28,7 @@ Ensure you have the following secrets ready before deployment:
 * `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` (or the `serviceAccountKey.json`)
 * `BLOCKCHAIN_RPC_URL` and `ESCROW_PRIVATE_KEY` (For the relayer wallet)
 * `VALID_API_KEYS` (Comma separated list for zero-downtime rotation)
+* `ESCROW_OPERATOR_API_KEY` (Dedicated escrow operator key; required in addition to a key from `VALID_API_KEYS` to close the escrow circuit breaker — see `docs/API_KEY_AUTH.md`)
 * `SENTRY_DSN` (For error tracking)
 
 ### Storing Secrets
@@ -98,7 +99,7 @@ docker stack deploy -c docker-compose.prod.yml truxify_stack
 
 For massive scale, high availability, and self-healing, Kubernetes is the recommended orchestration engine.
 
-The example below mirrors the current API deployment contract in `k8s/deployments/api-deployement.yaml` and the matching `api-service.yaml` manifest.
+The example below mirrors the current API deployment contract in `k8s/deployments/api-deployment.yaml` and the matching `api-service.yaml` manifest.
 
 ### API Service Account
 
@@ -216,7 +217,7 @@ spec:
 Apply the API ServiceAccount, Deployment, and Service using the repository manifests:
 ```bash
 kubectl apply -f k8s/authorization/api-service-account.yaml \
-  -f k8s/deployments/api-deployement.yaml \
+  -f k8s/deployments/api-deployment.yaml \
   -f k8s/services/api-service.yaml
 ```
 

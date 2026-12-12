@@ -3,7 +3,53 @@ import { ethers } from 'ethers';
 import daoService from './dao.service.js';
 import logger from '../api/src/middleware/logger.js';
 import { authenticate } from '../api/src/middleware/auth.js';
+import { requireDaoAuth } from './middleware/daoAuth.js';
+// backend/dao/routes.js
+import express from 'express';
+import { authenticate } from '../api/src/middleware/auth.js';
+import { castVote, createProposal, executeProposal } from './dao.service.js';
+import logger from '../api/src/middleware/logger.js';
 
+const router = express.Router();
+
+/**
+ * POST /dao/vote/cast
+ * Casts a DAO vote securely using authenticated user identity.
+ * Fixed per issue #13873.
+ */
+router.post('/dao/vote/cast', authenticate, async (req, res) => {
+  try {
+    const { proposalId, votes, voterAddress } = req.body;
+    const authenticatedUser = req.user;
+
+    // Verify that the voterAddress matches the authenticated user's registered wallet
+    if (authenticatedUser.wallet_address?.toLowerCase() !== voterAddress?.toLowerCase()) {
+      logger.warn('Unauthorized vote impersonation attempt', {
+        authenticatedUserId: authenticatedUser.id,
+        claimedVoter: voterAddress
+      });
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden: Voter address does not match authenticated identity'
+      });
+    }
+
+    const result = await castVote(proposalId, votes, voterAddress, req.body.signature);
+
+    return res.status(200).json({
+      success: true,
+      data: result
+    });
+  } catch (err) {
+    logger.error('Failed to cast DAO vote', { error: err.message, stack: err.stack });
+    return res.status(500).json({
+      success: false,
+      error: err.message || 'Internal server error while casting vote'
+    });
+  }
+});
+
+export default router;
 const router = express.Router();
 
 // Build a canonical, human-readable message that must be signed by the
@@ -23,7 +69,7 @@ function recoverSigner(message, signature) {
 }
 
 // Join DAO — authenticated + wallet-signed to prevent membership spoofing.
-router.post('/dao/join', authenticate, async (req, res) => {
+router.post('/dao/join', requireDaoAuth('join'), authenticate, async (req, res) => {
     try {
         const { userAddress, signature } = req.body;
         if (!userAddress || !signature) {
@@ -51,7 +97,7 @@ router.post('/dao/join', authenticate, async (req, res) => {
 });
 
 // Leave DAO — authenticated + wallet-signed to prevent membership spoofing.
-router.post('/dao/leave', authenticate, async (req, res) => {
+router.post('/dao/leave', requireDaoAuth('leave'), authenticate, async (req, res) => {
     try {
         const { userAddress, signature } = req.body;
         if (!userAddress || !signature) {
@@ -80,7 +126,7 @@ router.post('/dao/leave', authenticate, async (req, res) => {
 
 // Create proposal — authenticated + wallet-signed; actor bound to the
 // recovered signer so the proposer cannot be spoofed via the request body.
-router.post('/dao/proposal/create', authenticate, async (req, res) => {
+router.post('/dao/proposal/create', requireDaoAuth('propose'), authenticate, async (req, res) => {
     try {
         const { title, description, callData, target, value, proposalType, userAddress, signature } = req.body;
         if (!title || !description) {
@@ -123,7 +169,7 @@ router.post('/dao/proposal/create', authenticate, async (req, res) => {
 
 // Cast vote — authenticated + wallet-signed; voting power is derived
 // server-side from the voter's on-chain governance-token balance.
-router.post('/dao/vote/cast', authenticate, async (req, res) => {
+router.post('/dao/vote/cast', requireDaoAuth('vote'), authenticate, async (req, res) => {
     try {
         const { proposalId, voterAddress, signature } = req.body;
         if (!proposalId || !voterAddress || !signature) {
@@ -142,7 +188,7 @@ router.post('/dao/vote/cast', authenticate, async (req, res) => {
             });
         }
 
-        const result = await daoService.castVote(proposalId, voterAddress);
+        const result = await daoService.castVote(req.body.proposalId, req.body.votingPower, req.verifiedSigner, req.body.signer);
         res.json({ success: true, data: result });
     } catch (error) {
         logger.error('Vote casting error:', error);
@@ -152,7 +198,7 @@ router.post('/dao/vote/cast', authenticate, async (req, res) => {
 
 // Execute proposal — authenticated + wallet-signed; only the verified
 // signer may trigger execution, preventing spoofed execution requests.
-router.post('/dao/proposal/execute', authenticate, async (req, res) => {
+router.post('/dao/proposal/execute', requireDaoAuth('execute'), authenticate, async (req, res) => {
     try {
         const { proposalId, userAddress, signature } = req.body;
         if (!proposalId) {

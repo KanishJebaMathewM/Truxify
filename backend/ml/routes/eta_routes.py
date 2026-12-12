@@ -1,3 +1,4 @@
+import asyncio
 import hmac
 import logging
 import os
@@ -10,7 +11,7 @@ from sqlalchemy import text
 import numpy as np
 
 from services.traffic_pipeline import TrafficPipeline, eta_seconds_from_speed
-from app.execution import run_inference
+from app.execution import run_inference, run_training_job
 
 logger = logging.getLogger(__name__)
 
@@ -170,10 +171,12 @@ async def predict_eta(request: ETARequest, _auth=Depends(verify_api_key)):
             # The LSTM is trained on traffic_speed (m/s) (see train_model), so
             # its raw output is a predicted speed, not a duration. Keep the
             # dimension explicit and convert it to seconds below.
+            route_signature = TrafficPipeline.build_route_signature(destination)
             predicted_speed_mps = await run_inference(
                 traffic_pipeline.predict_eta,
                 features,
-                f"order_{request.order_id}"
+                f"order_{request.order_id}",
+                route_signature,
             )
 
             if predicted_speed_mps:
@@ -217,8 +220,12 @@ async def update_eta(order_id: str, request: ETAUpdateRequest, _auth=Depends(ver
     if not _order_is_assigned(order_id):
         raise HTTPException(status_code=404, detail="Order not found or not assigned to a driver")
 
+    order_route = _get_order_route(order_id)
+    if order_route is None:
+        raise HTTPException(status_code=404, detail="Order route coordinates unavailable")
+
     current_location = {'lat': request.current_lat, 'lng': request.current_lng}
-    destination = {'lat': request.dest_lat, 'lng': request.dest_lng}
+    destination = {'lat': order_route['dest_lat'], 'lng': order_route['dest_lng']}
 
     result = await traffic_pipeline.update_eta_realtime(
         order_id,
@@ -288,15 +295,17 @@ async def get_forecast(route_id: str, hours: int = Query(1, ge=1, le=24), _auth=
 async def train_model(_auth=Depends(verify_api_key)):
     """Trigger model retraining"""
     try:
-        # LSTM training is very CPU-heavy and would otherwise freeze the event
-        # loop for every other request; run it on the bounded inference worker.
-        await run_inference(traffic_pipeline.train_model, epochs=50)
+        await run_training_job("eta_lstm", traffic_pipeline.train_model, epochs=50)
         utc_now = datetime.now(timezone.utc)
         return {
             'status': 'success',
             'message': 'Model trained successfully',
             'timestamp': utc_now.isoformat()
         }
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=504, detail="ETA model training timed out")
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Internal error: {e}")
 

@@ -28,6 +28,7 @@ vi.mock('../../src/middleware/auth.js', () => ({
       : { id: 'u1', role: 'customer' };
     next();
   },
+  requireRole: () => (req, res, next) => next(),
 }));
 
 vi.mock('../../src/middleware/rateLimiter.js', () => ({
@@ -39,6 +40,9 @@ const supabaseChain = vi.hoisted(() => ({
 }));
 
 vi.mock('../../src/config/db.js', () => ({
+  
+  redisClient: global.mockRedis,
+  upstashRedisClient: global.mockRedis,
   supabaseAdmin: {
     from: vi.fn(() => ({
       select: vi.fn(() => ({

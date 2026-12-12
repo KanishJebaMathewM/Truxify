@@ -1,0 +1,103 @@
+
+[
+  {
+    "type": "event",
+    "name": "EscrowCreated",
+    "anonymous": false,
+    "inputs": [
+      { "name": "bookingId", "type": "string", "indexed": true },
+      { "name": "customer", "type": "address", "indexed": true },
+      { "name": "driver", "type": "address", "indexed": true },
+      { "name": "amount", "type": "uint256", "indexed": false }
+    ]
+  },
+  {
+    "type": "event",
+    "name": "EscrowFunded",
+    "anonymous": false,
+    "inputs": [
+      { "name": "bookingId", "type": "string", "indexed": true },
+      { "name": "customer", "type": "address", "indexed": true },
+      { "name": "driver", "type": "address", "indexed": true },
+      { "name": "amount", "type": "uint256", "indexed": false }
+    ]
+  },
+  {
+    "type": "event",
+    "name": "PaymentReleased",
+    "anonymous": false,
+    "inputs": [
+      { "name": "bookingId", "type": "string", "indexed": true },
+      { "name": "driver", "type": "address", "indexed": true },
+      { "name": "amount", "type": "uint256", "indexed": false }
+    ]
+  },
+  {
+    "type": "event",
+    "name": "CustomerRefunded",
+    "anonymous": false,
+    "inputs": [
+      { "name": "bookingId", "type": "string", "indexed": true },
+      { "name": "customer", "type": "address", "indexed": true },
+      { "name": "amount", "type": "uint256", "indexed": false }
+    ]
+  },
+  {
+    "type": "function",
+    "name": "createEscrow",
+    "stateMutability": "payable",
+    "inputs": [
+      { "name": "bookingId", "type": "string" },
+      { "name": "driver", "type": "address" }
+    ],
+    "outputs": []
+  },
+  {
+    "type": "function",
+    "name": "confirmDeliveryAndRelease",
+    "stateMutability": "nonpayable",
+    "inputs": [
+      { "name": "bookingId", "type": "string" }
+    ],
+    "outputs": []
+  },
+  {
+    "type": "function",
+    "name": "refundCustomer",
+    "stateMutability": "nonpayable",
+    "inputs": [
+      { "name": "bookingId", "type": "string" }
+    ],
+    "outputs": []
+  },
+  {
+    "type": "function",
+    "name": "getOrderDetails",
+    "stateMutability": "view",
+    "inputs": [
+      { "name": "bookingId", "type": "string" }
+    ],
+    "outputs": [
+      { "name": "customer", "type": "address" },
+      { "name": "driver", "type": "address" },
+      { "name": "amount", "type": "uint256" },
+      { "name": "isCompleted", "type": "bool" },
+      { "name": "isRefunded", "type": "bool" }
+    ]
+  },
+  {
+    "type": "function",
+    "name": "orders",
+    "stateMutability": "view",
+    "inputs": [
+      { "name": "bookingId", "type": "string" }
+    ],
+    "outputs": [
+      { "name": "customer", "type": "address" },
+      { "name": "driver", "type": "address" },
+      { "name": "amount", "type": "uint256" },
+      { "name": "isCompleted", "type": "bool" },
+      { "name": "isRefunded", "type": "bool" }
+    ]
+  }
+]

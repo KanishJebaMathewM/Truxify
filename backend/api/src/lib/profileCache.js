@@ -6,10 +6,44 @@ import {
   customerStatsKey,
   driverDetailsKey,
 } from "../cache/profileCacheKeys.js";
+// backend/api/src/lib/profileCache.js (Excerpt)
 
+export function isValidCachedProfile(profile) {
+  // FIX: Verify typeof profile === 'object' && profile !== null per issue #6668
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile)) {
+    return false;
+  }
+
+  // Validate required profile properties safely
+  return typeof profile.id === 'string' && typeof profile.role === 'string';
+}
 let _publishFn = null;
 let _pubSubChecked = false;
+/**
+ * Validates whether a cached profile object is well-formed and active.
+ * 
+ * @param {object|null|undefined} cachedProfile - The profile object retrieved from cache.
+ * @returns {boolean} True if valid and active, false otherwise.
+ */
+export function isValidCachedProfile(cachedProfile) {
+  if (!cachedProfile || typeof cachedProfile !== 'object' || Array.isArray(cachedProfile)) {
+    return false;
+  }
+  return cachedProfile.isActive === true;
+}
 
+/**
+ * Validates whether a cached Supabase profile object is well-formed.
+ * 
+ * @param {object|null|undefined} cachedProfile - The Supabase profile object retrieved from cache.
+ * @returns {boolean} True if valid, false otherwise.
+ */
+export function isValidCachedSupabaseProfile(cachedProfile) {
+  if (!cachedProfile || typeof cachedProfile !== 'object' || Array.isArray(cachedProfile)) {
+    return false;
+  }
+  return Boolean(cachedProfile.id);
+}
 async function _publishProfileInvalidation(eventOpts) {
   if (!_pubSubChecked) {
     _pubSubChecked = true;
@@ -219,7 +253,7 @@ export async function getCachedProfile(firebaseUid) {
       try {
         await redisClient.del(firebaseProfileKey(firebaseUid));
       } catch (delErr) {
-        // Ignore failures on background cleanup deletion
+        logCacheError("getCachedProfile.del", delErr);
       }
       return null;
     }
@@ -231,7 +265,7 @@ export async function getCachedProfile(firebaseUid) {
     try {
       await redisClient.del(firebaseProfileKey(firebaseUid));
     } catch (delErr) {
-      // Ignore failures on background cleanup deletion
+      logCacheError("getCachedProfile.del", delErr);
     }
     return null;
   }
@@ -306,7 +340,7 @@ export async function getCachedSupabaseProfile(userId) {
     try {
       await redisClient.del(supabaseProfileKey(userId));
     } catch (delErr) {
-      // Ignore failures on background cleanup deletion
+      logCacheError("getCachedSupabaseProfile.del", delErr);
     }
     return null;
   }
@@ -498,6 +532,7 @@ export async function invalidateCachedSupabaseProfileAll(userId) {
     logCacheError("invalidateCachedSupabaseProfileAll", err);
   }
 }
+
 /**
  * Invalidates all cached profile data for a user across all profile cache subkeys.
  * Exposed for admin-initiated cache invalidation and external triggers.

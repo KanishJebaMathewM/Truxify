@@ -12,7 +12,18 @@ import logger from '../middleware/logger.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+import pkg from 'pg';
+const { Pool } = pkg;
 
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
+});
+
+export default {
+  query: (text, params) => pool.query(text, params),
+  getClient: () => pool.connect()
+};
 // Load environment variables relative to this module instead of process.cwd()
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
@@ -28,6 +39,29 @@ const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 export let supabase = null;
 export let supabaseAdmin = null;
+
+/**
+ * Returns the service-role Supabase client when configured, falling back to
+ * the public (anon-key) client otherwise. Use for server-side operations that
+ * must bypass Row Level Security — plain service calls should prefer the anon
+ * client so RLS stays enforced.
+ *
+ * Replaces the bare `supabaseAdmin || supabase` idiom that was duplicated
+ * across services and routes, so the admin/anon precedence and the
+ * RLS rationale live in one documented place.
+ */
+export function getAdminClient() {
+  return supabaseAdmin || supabase;
+}
+
+/**
+ * Returns the public (anon-key) Supabase client. Prefer this for any
+ * operation that must respect Row Level Security. Returns null when the
+ * service is not configured.
+ */
+export function getAnonClient() {
+  return supabase;
+}
 
 // Connection health helpers
 export function isConnected() {
@@ -190,6 +224,24 @@ export function createTelemetryCollectionIndexes(db, { ttlSeconds } = {}) {
   ).catch(err => logger.error({ err }, 'Failed to create 2dsphere index on telemetry'));
 }
 
+/**
+ * Creates indexes on `slow_requests` collection for monitoring query performance:
+ * - timestamp (-1) for recent slow request lookups
+ * - durationMs (-1) for highest-latency request lookups
+ *
+ * @param {import('mongodb').Db} db
+ */
+export function createSlowRequestsCollectionIndexes(db) {
+  if (!db) return;
+  db.collection('slow_requests').createIndex(
+    { timestamp: -1 }
+  ).catch(err => logger.error({ err }, 'Failed to create timestamp index on slow_requests'));
+
+  db.collection('slow_requests').createIndex(
+    { durationMs: -1 }
+  ).catch(err => logger.error({ err }, 'Failed to create durationMs index on slow_requests'));
+}
+
 // Wrap in async IIFE so mongoClient.connect() can use await instead of .then()
 // This ensures the module properly waits for the connection before reporting readiness
 (async () => {
@@ -203,6 +255,7 @@ export function createTelemetryCollectionIndexes(db, { ttlSeconds } = {}) {
       // Create indexes on telemetry collection (TTL retention, per-order reads,
       // and geo searches). Idempotent; failures are logged inside the helper.
       createTelemetryCollectionIndexes(mongoDb);
+      createSlowRequestsCollectionIndexes(mongoDb);
       if (_mongoDbResolve) _mongoDbResolve();
     } catch (err) {
       logger.error({ err }, 'Failed to connect to MongoDB server');
@@ -429,6 +482,19 @@ export function validateConfig() {
 
   if (missingRecommended.length > 0) {
     logger.warn(`Missing optional env vars (features disabled): ${missingRecommended.join(', ')}`);
+  }
+
+  // JWT_SECRET is only "recommended" so local dev and tests can run without it
+  // — the auth middleware falls back to a built-in default. That default is
+  // public, though, so a production process without JWT_SECRET would let anyone
+  // forge authentication tokens. Refuse to boot in that state instead of
+  // silently accepting forged credentials.
+  if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET?.trim()) {
+    const msg =
+      'JWT_SECRET is required in production. Without it the API falls back to a publicly-known ' +
+      'default secret, which allows authentication-token forgery. Set JWT_SECRET and restart.';
+    logger.error(msg);
+    throw new Error(msg);
   }
 
   // Pricing rate-card validation

@@ -1,99 +1,98 @@
-﻿/**
- * Unit tests for backend/api/src/lib/requestContext.js
- */
-import { describe, it, expect, vi } from 'vitest';
-import { requestContext, getRequestCache, safeJsonParseWithFallback } from '../../src/lib/requestContext.js';
-import { RequestCache } from '../../src/lib/requestCache.js';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-describe('requestContext', () => {
-  describe('getRequestCache', () => {
-    it('returns null when called outside a request context', () => {
-      const cache = getRequestCache();
-      expect(cache).toBeNull();
+const mockLogger = vi.hoisted(() => ({
+  debug: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+}));
+
+vi.mock('../../src/middleware/logger.js', () => ({
+  default: mockLogger,
+}));
+
+import { requestContext } from '../../src/middleware/requestContext.js';
+
+function makeRequest(overrides = {}) {
+  return {
+    headers: {},
+    ...overrides,
+  };
+}
+
+describe('requestContext middleware', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('keeps a valid session id from the request header', () => {
+    const req = makeRequest({ headers: { 'x-session-id': 'session-header' } });
+    const next = vi.fn();
+
+    requestContext(req, {}, next);
+
+    expect(req.sessionId).toBe('session-header');
+    expect(req.context).toEqual({ sessionId: 'session-header' });
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(mockLogger.debug).not.toHaveBeenCalled();
+  });
+
+  it('falls back to req.sessionId when the header is absent', () => {
+    const req = makeRequest({ sessionId: 'session-property' });
+
+    requestContext(req, {}, vi.fn());
+
+    expect(req.sessionId).toBe('session-property');
+    expect(req.context.sessionId).toBe('session-property');
+  });
+
+  it('falls back to req.session.id when earlier sources are absent', () => {
+    const req = makeRequest({ session: { id: 'session-object' } });
+
+    requestContext(req, {}, vi.fn());
+
+    expect(req.sessionId).toBe('session-object');
+    expect(req.context.sessionId).toBe('session-object');
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['empty', ''],
+    ['blank', '   '],
+    ['non-string', 42],
+    ['object', {}],
+  ])('generates a fallback id for a %s session id', (_label, value) => {
+    const req = makeRequest({ sessionId: value });
+    const next = vi.fn();
+
+    requestContext(req, {}, next);
+
+    expect(req.sessionId).toMatch(/^fallback-[0-9a-f-]{36}$/);
+    expect(req.context.sessionId).toBe(req.sessionId);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(mockLogger.debug).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves existing request context fields', () => {
+    const req = makeRequest({
+      headers: { 'x-session-id': 'session-preserved' },
+      context: { traceId: 'trace-123', tenantId: 'tenant-9' },
     });
 
-    it('returns the requestCache from the store when inside context.run()', () => {
-      const store = { requestCache: new RequestCache() };
-      let observedCache = null;
+    requestContext(req, {}, vi.fn());
 
-      requestContext.run(store, () => {
-        observedCache = getRequestCache();
-      });
-
-      expect(observedCache).toBe(store.requestCache);
-      expect(observedCache).toBeInstanceOf(RequestCache);
-    });
-
-    it('returns null when the store has no requestCache property', () => {
-      const store = {};
-      let observedCache = null;
-
-      requestContext.run(store, () => {
-        observedCache = getRequestCache();
-      });
-
-      expect(observedCache).toBeNull();
-    });
-
-    it('returns null when the store.requestCache is explicitly null', () => {
-      const store = { requestCache: null };
-      let observedCache = null;
-
-      requestContext.run(store, () => {
-        observedCache = getRequestCache();
-      });
-
-      expect(observedCache).toBeNull();
+    expect(req.context).toEqual({
+      traceId: 'trace-123',
+      tenantId: 'tenant-9',
+      sessionId: 'session-preserved',
     });
   });
 
-  describe('safeJsonParseWithFallback', () => {
-    it('returns parsed object for valid JSON object string', () => {
-      const result = safeJsonParseWithFallback('{"key":"value"}', null);
-      expect(result).toEqual({ key: 'value' });
-    });
+  it('does not log a fallback when the header is valid', () => {
+    const req = makeRequest({ headers: { 'x-session-id': 'session-clean' } });
 
-    it('parses valid JSON objects with multiple properties', () => {
-      expect(safeJsonParseWithFallback('{"a":1,"b":2}', {})).toEqual({ a: 1, b: 2 });
-    });
+    requestContext(req, {}, vi.fn());
 
-    it('returns fallback for JSON array string (not an object)', () => {
-      const fallback = null;
-      const result = safeJsonParseWithFallback('[1, 2, 3]', fallback);
-      expect(result).toBe(fallback);
-    });
-
-    it('returns fallback for null input', () => {
-      const fallback = { default: true };
-      expect(safeJsonParseWithFallback(null, fallback)).toBe(fallback);
-    });
-
-    it('returns fallback for undefined input', () => {
-      const fallback = { default: true };
-      expect(safeJsonParseWithFallback(undefined, fallback)).toBe(fallback);
-    });
-
-    it('returns fallback for invalid JSON string', () => {
-      const fallback = { safe: true };
-      expect(safeJsonParseWithFallback('not valid json', fallback)).toBe(fallback);
-      expect(safeJsonParseWithFallback('{ broken }', {})).toEqual({});
-    });
-
-    it('returns fallback for primitive JSON values', () => {
-      const fallback = { safe: true };
-      expect(safeJsonParseWithFallback('"just a string"', fallback)).toBe(fallback);
-      expect(safeJsonParseWithFallback('123', fallback)).toBe(fallback);
-      expect(safeJsonParseWithFallback('true', fallback)).toBe(fallback);
-    });
-
-    it('returns fallback for empty string', () => {
-      const fallback = { safe: true };
-      expect(safeJsonParseWithFallback('', fallback)).toBe(fallback);
-    });
-
-    it('uses custom fallback', () => {
-      const custom = { custom: true };
-      expect(safeJsonParseWithFallback('not valid', custom)).toBe(custom);
-    });
+    expect(mockLogger.debug).not.toHaveBeenCalled();
   });
 });

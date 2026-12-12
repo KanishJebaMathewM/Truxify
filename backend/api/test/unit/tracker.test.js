@@ -347,7 +347,10 @@ describe('tracker WebSocket heartbeat messages', () => {
         error: 'Invalid JSON payload structure.',
       },
     ]);
-    expect(errorSpy).toHaveBeenCalledWith('WS Message parsing error:', expect.any(String));
+    expect(errorSpy).toHaveBeenCalledWith(
+      { err: expect.any(SyntaxError) },
+      'WS Message parsing error',
+    );
 
     errorSpy.mockRestore();
   });
@@ -625,7 +628,10 @@ describe('tracker WebSocket upgrade rate limiting', () => {
     }
     await expect(isWebSocketUpgradeAllowed(request)).resolves.toBe(false);
 
-    expect(errorSpy).toHaveBeenCalledWith('Redis WebSocket upgrade rate limit error:', 'redis down');
+    expect(errorSpy).toHaveBeenCalledWith(
+      { err: expect.objectContaining({ message: 'redis down' }) },
+      'Redis WebSocket upgrade rate limit error',
+    );
 
     errorSpy.mockRestore();
   });

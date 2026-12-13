@@ -30,6 +30,8 @@ Join our Discord community to connect with maintainers, contributors, and develo
 
 👉 **[Click here to join our Discord Server: https://discord.gg/7MhyE48Au](https://discord.gg/7MhyE48Au)**
 
+- **Interested in contributing to another open-source project?** [Codrawithm](https://github.com/KanishJebaMathewM/Codrawithm) is an interactive visual workspace that brings drawing tools, DSA visualizations, AI-powered diagram generation, 3D exploration, and real-time collaboration together in one place. Contributors are welcome across frontend, backend, Rust, AI integrations, canvas rendering, 3D, testing, and documentation. Start with the documentation in that repository to learn the vision and technical direction, and share ideas and questions in its GitHub Discussions.
+
 ---
 
 ## 📌 Overview

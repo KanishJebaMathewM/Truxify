@@ -6,6 +6,8 @@ Truxify is a broker-free, ML-powered, blockchain-secured freight platform built 
 
 💬 **Join our Community**: Have questions, feature ideas, or want to collaborate on Truxify and other open-source projects? Join our [Discord Server](https://discord.gg/7MhyE48Au)!
 
+**Interested in contributing to another open-source project?** [Codrawithm](https://github.com/KanishJebaMathewM/Codrawithm) is an interactive visual workspace that brings drawing tools, DSA visualizations, AI-powered diagram generation, 3D exploration, and real-time collaboration together in one place. Contributions are welcome across frontend, backend, Rust, AI integrations, canvas rendering, 3D, testing, and documentation. Read the documentation in that repository for the vision and technical direction, and share ideas and questions in its GitHub Discussions.
+
 ---
 
 ## 📐 Table of Contents

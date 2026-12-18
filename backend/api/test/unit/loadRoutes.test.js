@@ -89,6 +89,21 @@ describe('loadRoutes', () => {
       expect(res.body.error).toBe('limit must be a valid integer');
     });
 
+    it('returns 400 when offset is explicitly empty', async () => {
+      const res = await request(makeApp()).get('/loads/').query({ offset: '' });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('Invalid offset parameter');
+    });
+
+    it('uses an explicit offset for the database range', async () => {
+      const q = chain({ data: [], error: null, count: 0 });
+      q.range.mockResolvedValue({ data: [], error: null, count: 0 });
+      dbMock.supabaseAdmin.from.mockReturnValue(q);
+      const res = await request(makeApp()).get('/loads/').query({ offset: '5', limit: '10' });
+      expect(res.status).toBe(200);
+      expect(q.range).toHaveBeenCalledWith(5, 14);
+    });
+
     it('returns 400 when limit is out of range', async () => {
       const res = await request(makeApp()).get('/loads/').query({ limit: '500' });
       expect(res.status).toBe(400);

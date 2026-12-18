@@ -551,7 +551,7 @@ router.get('/wallet/history', authenticate, userLimiter, requirePolicy('driver:v
       });
     }
 
-    const from = offset;
+    const from = (page - 1) * limit;
     const to = from + limit - 1;
 
     const {

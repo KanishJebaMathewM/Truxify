@@ -523,35 +523,11 @@ router.put('/hos/status', authenticate, userLimiter, requirePolicy('driver:updat
  *       400:
  *         description: Invalid pagination parameters
  */
-router.get('/wallet/history', authenticate, userLimiter, requirePolicy('driver:view-wallet'), async (req, res) => {
+router.get('/wallet/history', authenticate, userLimiter, requirePolicy('driver:view-wallet'), validatePagination({ defaultLimit: 20, maxLimit: 100, defaultOffset: 0, maxOffset: 100000 }), async (req, res) => {
   try {
-    const pageParam = req.query.page ?? '1';
-    const limitParam = req.query.limit ?? '20';
-
-    if (typeof pageParam !== 'string' || !/^\d+$/.test(pageParam)) {
-      return res.status(400).json({ error: 'page must be a positive integer' });
-    }
-    if (typeof limitParam !== 'string' || !/^\d+$/.test(limitParam)) {
-      return res.status(400).json({ error: 'limit must be a positive integer' });
-    }
-
-    const page = parseInt(pageParam, 10);
-    const limit = parseInt(limitParam, 10);
-
-    // Validation
-    if (page < 1) {
-      return res.status(400).json({
-        error: 'page must be greater than or equal to 1'
-      });
-    }
-
-    if (limit < 1 || limit > 100) {
-      return res.status(400).json({
-        error: 'limit must be between 1 and 100'
-      });
-    }
-
-    const from = (page - 1) * limit;
+    const { limit, offset } = req.pagination;
+    const page = Math.floor(offset / limit) + 1;
+    const from = offset;
     const to = from + limit - 1;
 
     const {
@@ -579,6 +555,7 @@ router.get('/wallet/history', authenticate, userLimiter, requirePolicy('driver:v
       limit: pagination.limit,
       total: pagination.total,
       totalPages: pagination.totalPages,
+      offset,
       transactions: transactions || [],
       data: transactions || [],
       pagination

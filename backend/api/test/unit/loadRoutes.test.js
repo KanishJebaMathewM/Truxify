@@ -77,6 +77,18 @@ describe('loadRoutes', () => {
       expect(res.body.error).toBe('page must be a valid integer');
     });
 
+    it('returns 400 when page is explicitly empty', async () => {
+      const res = await request(makeApp()).get('/loads/').query({ page: '' });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('page must be a valid integer');
+    });
+
+    it('returns 400 when limit is explicitly empty', async () => {
+      const res = await request(makeApp()).get('/loads/').query({ limit: '' });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('limit must be a valid integer');
+    });
+
     it('returns 400 when limit is out of range', async () => {
       const res = await request(makeApp()).get('/loads/').query({ limit: '500' });
       expect(res.status).toBe(400);

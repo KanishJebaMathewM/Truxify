@@ -112,6 +112,15 @@ export function validatePagination(options = {}) {
       }
     }
 
+    // Validate page whenever it is supplied, even when offset takes precedence.
+    // This prevents an invalid page from being silently ignored alongside offset.
+    if (req.query.page !== undefined) {
+      const parsedPage = parseInteger(req.query.page);
+      if (parsedPage === null || parsedPage < 1) {
+        return res.status(400).json({ error: 'Invalid page parameter' });
+      }
+    }
+
     // 2. Parse offset (or page)
     let offset = defaultOffset;
 if (req.query.offset !== undefined) {

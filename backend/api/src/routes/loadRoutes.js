@@ -64,6 +64,7 @@ import { invalidateBookingCaches } from '../utils/cacheInvalidation.js';
 // backend/api/src/routes/loadRoutes.js
 // (Snippet illustrating removal of dead sanitizeLoadFilters helper)
 import { formatPaginationMeta } from '../utils/pagination.js';
+import { validatePagination } from '../middleware/pagination.js';
 import { estimateTripProfit } from '../services/tripProfitEstimator.js';
 
 const router = express.Router();
@@ -141,7 +142,7 @@ const router = express.Router();
  *       400:
  *         description: Validation error
  */
-router.get('/', authenticate, userLimiter, requirePolicy('load-offer:browse'), validateQuery(loadFilterQuerySchema), async (req, res) => {
+router.get('/', authenticate, userLimiter, requirePolicy('load-offer:browse'), validateQuery(loadFilterQuerySchema), validatePagination({ defaultLimit: 10, maxLimit: 100, defaultOffset: 0, maxOffset: 100000 }), async (req, res) => {
   try {
     const filters = req.query;
 
@@ -185,7 +186,7 @@ router.get('/', authenticate, userLimiter, requirePolicy('load-offer:browse'), v
       });
     }
 
-    const from = (page - 1) * limit;
+    const from = req.pagination.offset;
     const to   = from + limit - 1;
 
     // load_offers is RLS-protected with all anon privileges revoked, so the

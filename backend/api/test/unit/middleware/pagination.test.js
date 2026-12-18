@@ -184,6 +184,16 @@ describe('validatePagination middleware', () => {
       expect(next).not.toHaveBeenCalled();
     });
 
+    it('rejects an explicitly empty page when offset is also provided', () => {
+      const req = mockReq({ offset: '0', page: '' });
+      const res = mockRes();
+      const middleware = validatePagination();
+      middleware(req, res, next);
+      expect(res.statusCode).toBe(400);
+      expect(res.jsonData).toEqual({ error: 'Invalid page parameter' });
+      expect(next).not.toHaveBeenCalled();
+    });
+
     it('rejects non-numeric page', () => {
       const req = mockReq({ page: 'abc' });
       const res = mockRes();

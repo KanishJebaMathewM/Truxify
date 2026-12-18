@@ -1,4 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+vi.mock('../../../src/middleware/logger.js', () => ({
+  default: {
+    error: vi.fn(),
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+  },
+}));
+
 import { validatePagination } from '../../../src/middleware/pagination.js';
 
 const mockReq = (query = {}) => ({ query });

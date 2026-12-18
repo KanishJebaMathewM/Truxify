@@ -74,8 +74,8 @@ export const getDriverTrips = async (req, res) => {
   const page = rawPage === undefined ? 1 : Number(rawPage);
   const limit = rawLimit === undefined ? 20 : Number(rawLimit);
 
-  if ((rawPage !== undefined && (!/^\\d+$/.test(rawPage) || !Number.isSafeInteger(page) || page < 1)) ||
-      (rawLimit !== undefined && (!/^\\d+$/.test(rawLimit) || !Number.isSafeInteger(limit) || limit < 1 || limit > 100))) {
+  if ((rawPage !== undefined && (!/^\d+$/.test(rawPage) || !Number.isSafeInteger(page) || page < 1)) ||
+      (rawLimit !== undefined && (!/^\d+$/.test(rawLimit) || !Number.isSafeInteger(limit) || limit < 1 || limit > 100))) {
     return res.status(400).json({ error: 'Invalid pagination parameters' });
   }
   const from = (page - 1) * limit;

@@ -145,8 +145,8 @@ router.get('/', authenticate, userLimiter, requirePolicy('load-offer:browse'), v
   try {
     const filters = req.query;
 
-    const pageVal = req.query.page || '1';
-    const limitVal = req.query.limit || '10';
+    const pageVal = req.query.page ?? '1';
+    const limitVal = req.query.limit ?? '10';
 
     // Strict validation for pagination values (only digits allowed, no truncation/coercion)
     if (!/^\d+$/.test(String(pageVal))) {

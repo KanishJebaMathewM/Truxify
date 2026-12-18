@@ -105,19 +105,6 @@ import { createTicketSchema, updateTicketSchema, createTicketCommentSchema, para
 // backend/api/src/routes/supportRoutes.js (Excerpt)
 import { formatPaginationMeta } from '../utils/pagination.js';
 
-// Before (with duplicate declarations):
-const limit = Math.min(100, parsedLimit.value);
-const offset = parsedOffset.value;
-
-// ... intermediate code ...
-
-// ❌ Duplicate declarations causing SyntaxError:
-// const limit = Math.min(100, Math.max(1, Number(rawLimit) || 100));
-// const offset = Math.max(0, Number(rawOffset) || 0);
-
-// After: Clean single declaration using parsed query parameters
-const limit = Math.min(100, parsedLimit.value);
-const offset = parsedOffset.value;
 const router = express.Router();
 router.use(userLimiter);
 

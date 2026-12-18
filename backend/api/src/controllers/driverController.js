@@ -69,8 +69,15 @@ export const getDriverById = async (req, res) => {
  */
 export const getDriverTrips = async (req, res) => {
   const { driverId } = req.params;
-  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
+  const rawPage = req.query.page;
+  const rawLimit = req.query.limit;
+  const page = rawPage === undefined ? 1 : Number(rawPage);
+  const limit = rawLimit === undefined ? 20 : Number(rawLimit);
+
+  if ((rawPage !== undefined && (!/^\d+$/.test(rawPage) || !Number.isSafeInteger(page) || page < 1)) ||
+      (rawLimit !== undefined && (!/^\d+$/.test(rawLimit) || !Number.isSafeInteger(limit) || limit < 1 || limit > 100))) {
+    return res.status(400).json({ error: 'Invalid pagination parameters' });
+  }
   const from = (page - 1) * limit;
   const to = from + limit - 1;
 

@@ -9,7 +9,7 @@ vi.mock('../../../src/middleware/logger.js', () => ({
   },
 }));
 
-import { validatePagination } from '../../../src/middleware/pagination.js';
+import { validatePagination, pagination } from '../../../src/middleware/pagination.js';
 
 const mockReq = (query = {}) => ({ query });
 const mockRes = () => {
@@ -221,5 +221,26 @@ describe('validatePagination middleware', () => {
         expect(res.headers['X-Total-Count']).toBe('500');
       }
     });
+  });
+});
+
+describe('pagination middleware', () => {
+  it('rejects an explicitly empty page on a mounted-route middleware path', () => {
+    const req = mockReq({ page: '' });
+    const res = mockRes();
+    const next = vi.fn();
+    pagination()(req, res, next);
+    expect(res.statusCode).toBe(400);
+    expect(res.jsonData).toEqual({ error: 'Invalid pagination parameters' });
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('rejects an explicitly empty limit', () => {
+    const req = mockReq({ limit: '' });
+    const res = mockRes();
+    const next = vi.fn();
+    pagination()(req, res, next);
+    expect(res.statusCode).toBe(400);
+    expect(next).not.toHaveBeenCalled();
   });
 });

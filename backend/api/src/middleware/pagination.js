@@ -2,7 +2,6 @@
  * Pagination middleware used by API endpoints that accept page, limit, or offset.
  * Explicitly supplied malformed values are rejected instead of treated as defaults.
  */
-import logger from './logger.js';
 
 export function pagination(defaultLimit = 20, maxLimit = 100) {
   return (req, res, next) => {
@@ -11,8 +10,8 @@ export function pagination(defaultLimit = 20, maxLimit = 100) {
     const page = rawPage === undefined ? 1 : Number(rawPage);
     const limit = rawLimit === undefined ? defaultLimit : Number(rawLimit);
 
-    if ((rawPage !== undefined && (!/^\\d+$/.test(rawPage) || !Number.isSafeInteger(page) || page < 1)) ||
-        (rawLimit !== undefined && (!/^\\d+$/.test(rawLimit) || !Number.isSafeInteger(limit) || limit < 1))) {
+    if ((rawPage !== undefined && (!/^\d+$/.test(rawPage) || !Number.isSafeInteger(page) || page < 1)) ||
+        (rawLimit !== undefined && (!/^\d+$/.test(rawLimit) || !Number.isSafeInteger(limit) || limit < 1))) {
       return res.status(400).json({ error: 'Invalid pagination parameters' });
     }
 
@@ -34,7 +33,7 @@ export function validatePagination(options = {}) {
   const defaultLimit = options.defaultLimit ?? 10;
   const defaultOffset = options.defaultOffset ?? 0;
   const parseUnsignedInteger = (value) => {
-    if (typeof value !== 'string' || !/^\\d+$/.test(value)) return null;
+    if (typeof value !== 'string' || !/^\d+$/.test(value)) return null;
     const parsed = Number(value);
     return Number.isSafeInteger(parsed) ? parsed : null;
   };

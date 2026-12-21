@@ -74,7 +74,7 @@ describe('loadRoutes', () => {
     it('returns 400 when page is not numeric', async () => {
       const res = await request(makeApp()).get('/loads/').query({ page: 'abc' });
       expect(res.status).toBe(400);
-      expect(res.body.error).toBe('page must be a valid integer');
+      expect(res.body.error).toBe('Invalid page parameter');
     });
 
     it('returns 400 when page is explicitly empty', async () => {
@@ -86,7 +86,7 @@ describe('loadRoutes', () => {
     it('returns 400 when limit is explicitly empty', async () => {
       const res = await request(makeApp()).get('/loads/').query({ limit: '' });
       expect(res.status).toBe(400);
-      expect(res.body.error).toBe('limit must be a valid integer');
+      expect(res.body.error).toBe('Invalid limit parameter');
     });
 
     it('returns 400 when offset is explicitly empty', async () => {

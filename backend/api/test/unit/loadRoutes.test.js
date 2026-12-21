@@ -80,7 +80,7 @@ describe('loadRoutes', () => {
     it('returns 400 when page is explicitly empty', async () => {
       const res = await request(makeApp()).get('/loads/').query({ page: '' });
       expect(res.status).toBe(400);
-      expect(res.body.error).toBe('page must be a valid integer');
+      expect(res.body.error).toBe('Invalid page parameter');
     });
 
     it('returns 400 when limit is explicitly empty', async () => {

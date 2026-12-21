@@ -1258,7 +1258,7 @@ router.get('/bids', authenticate, userLimiter, requirePolicy('driver:view-bids')
       return res.status(400).json({ error: 'limit must be between 1 and 100' });
     }
 
-    const from = (page - 1) * limit;
+    const from = offset;
     const to = from + limit - 1;
 
     const { data: bids, error, count } = await getDriverUserClient(req)
@@ -1276,6 +1276,7 @@ router.get('/bids', authenticate, userLimiter, requirePolicy('driver:view-bids')
       limit: pagination.limit,
       total: pagination.total,
       totalPages: pagination.totalPages,
+      offset,
       bids: bids || [],
       data: bids || [],
       pagination

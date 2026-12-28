@@ -1,0 +1,45 @@
+# Optional monitoring stack (Prometheus + Grafana) for the ML Engine.
+#
+# Run from the REPOSITORY ROOT, together with the main compose file:
+#
+#   docker compose -f docker-compose.yml -f backend/ml/monitoring/docker-compose.monitoring.yml up --build
+#
+# Before the first run, create the secret file Prometheus uses to authenticate:
+#   backend/ml/monitoring/prometheus/secrets/ml-api-key   (same value as ML_API_KEY, no trailing newline)
+#
+# Prometheus: http://localhost:9090     Grafana: http://localhost:3000
+# Grafana login: GRAFANA_ADMIN_USER / GRAFANA_ADMIN_PASSWORD (defaults below are for local use only).
+
+services:
+  ml-engine:
+    environment:
+      METRICS_ENABLED: "true"
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./backend/ml/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./backend/ml/monitoring/prometheus/secrets:/etc/prometheus/secrets:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - ml-engine
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    volumes:
+      - ./backend/ml/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./backend/ml/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  prometheus-data:
+  grafana-data:

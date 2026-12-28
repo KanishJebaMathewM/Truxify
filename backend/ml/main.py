@@ -25,8 +25,9 @@ except ImportError:
 
 import numpy as np
 from datetime import datetime, timedelta
-from fastapi import FastAPI, HTTPException, Depends, Query, UploadFile, File, Request
+from fastapi import FastAPI, HTTPException, Depends, Query, UploadFile, File, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 from typing import List, Optional
 from app.models.eta_prediction import eta_predictor
@@ -68,6 +69,7 @@ from app.models.base import (
 )
 from app.models.demand_forecast import MODEL_NAME as DEMAND_MODEL_NAME
 from app.models.price_prediction import MODEL_NAME as PRICE_MODEL_NAME
+from ml_metrics import metrics_middleware
 from routes import register_ml_routers, verify_api_key
 
 logging.basicConfig(
@@ -122,6 +124,9 @@ async def correlation_id_middleware(request: Request, call_next):
     if correlation_id:
         response.headers["X-Correlation-ID"] = correlation_id
     return response
+
+
+app.middleware("http")(metrics_middleware)
 
 
 @app.on_event("startup")
@@ -449,6 +454,13 @@ async def health():
             "demand_forecast": demand_meta.get("source"),
         },
     }
+
+
+@app.get("/metrics", include_in_schema=False, dependencies=[Depends(verify_api_key)])
+async def metrics_endpoint():
+    if os.environ.get("METRICS_ENABLED", "false").lower() != "true":
+        raise HTTPException(status_code=404, detail="Not found")
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 # ---------------------------------------------------------------------------

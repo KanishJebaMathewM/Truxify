@@ -1,0 +1,24 @@
+# Prometheus scrape config for the Truxify ML Engine.
+# See docs/ml-monitoring.md for setup.
+#
+# Requires Prometheus >= 2.55 (custom scrape headers via http_headers).
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: truxify-ml-engine
+    metrics_path: /metrics
+    # The ML service reads its key only from the X-API-Key header, so
+    # `authorization:` / bearer settings do not work here.
+    http_headers:
+      X-API-Key:
+        # File containing the same value as ML_API_KEY, with no trailing newline.
+        # Never commit this file.
+        files:
+          - /etc/prometheus/secrets/ml-api-key
+    static_configs:
+      # Service name and port when running next to the main docker compose stack.
+      # Change to host.docker.internal:<port> if the ML service runs outside Docker.
+      - targets: ["ml-engine:8000"]

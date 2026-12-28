@@ -32,7 +32,7 @@ function validateTelemetryPayload(data) {
 
   const hasLatLng = data.lat !== undefined && data.lat !== null && data.lng !== undefined && data.lng !== null;
   const hasLatLong = data.latitude !== undefined && data.latitude !== null && data.longitude !== undefined && data.longitude !== null;
-  
+
   if (!hasLatLng && !hasLatLong) {
     errors.push('At least one coordinate pair (lat/lng or latitude/longitude) is required');
   }
@@ -268,7 +268,6 @@ export async function isWebSocketUpgradeAllowed(request) {
 
     return attempts <= WS_UPGRADE_RATE_LIMIT;
   } catch (err) {
-    logger.error({ err: err?.message }, 'Redis WebSocket upgrade rate limit error');
     logger.error({ err }, 'Redis WebSocket upgrade rate limit error');
     return enforceWsUpgradeMemoryLimit(ipAddress);
   }
@@ -310,7 +309,7 @@ async function authenticateWs(ws, token) {
     try {
       decoded = jwt.decode(token);
     } catch (err) {
-      logger.warn({ err: err?.message || err }, '[Tracker] Failed to decode JWT token structure');
+      logger.warn({ err }, '[Tracker] Failed to decode JWT token structure');
     }
 
     const isSupabaseToken = decoded &&
@@ -663,10 +662,7 @@ export async function isMessageRateLimited(ws) {
       }
       return count > MAX_MSG_PER_SECOND;
     } catch (err) {
-      logger.warn(
-        { err: err?.message },
-        'Redis WS message rate limit failed, falling back to in-memory',
-      );
+      logger.warn({ err }, 'Redis WS message rate limit failed, falling back to in-memory');
     }
   }
   return isMessageRateLimitedInMemory(ws);
@@ -758,7 +754,7 @@ export async function handleTrackingMessage(ws, message, req) {
       case 'unsubscribe_tracking':
         await handleUnsubscribe(ws, data);
         break;
-      
+
       case 'chat_message':
         await handleChatMessage(ws, data, req);
         break;
@@ -1780,20 +1776,20 @@ export const __testing = {
 
 async function handleChatMessage(ws, data, req) {
   const { orderId, type, content } = data;
-  
+
   if (!orderId || !type || !content) {
     return ws.send(JSON.stringify({ error: 'Missing chat message fields', code: 4000 }));
   }
-  
+
   if (await isChatRateLimited(ws.user.id)) {
     return ws.send(JSON.stringify({ error: 'Chat rate limit exceeded', code: 4290 }));
   }
-  
+
   const access = await verifyChatAccess(orderId, ws.user.id);
   if (!access.authorized) {
     return ws.send(JSON.stringify({ error: 'Not authorized for this chat', code: 4030 }));
   }
-  
+
   try {
     const savedMsg = await saveChatMessage({
       orderId,
@@ -1802,15 +1798,15 @@ async function handleChatMessage(ws, data, req) {
       type,
       content
     });
-    
+
     const broadcastPayload = JSON.stringify({
       event: 'chat_message',
       data: savedMsg
     });
-    
+
     // Deliver to local subscribers of this order
     deliverToLocalSubscribers(orderId, broadcastPayload);
-    
+
     // Publish to Redis for multi-replica fan-out
     if (locationEventBus) {
       void locationEventBus.publish({
@@ -1830,25 +1826,25 @@ async function handleChatMessage(ws, data, req) {
 async function handleChatRead(ws, data) {
   const { orderId } = data;
   if (!orderId) return;
-  
+
   await markMessagesAsRead(orderId, ws.user.id);
-  
+
   const payload = JSON.stringify({
     event: 'chat_read',
     data: { orderId, readBy: ws.user.id, timestamp: new Date().toISOString() }
   });
-  
+
   deliverToLocalSubscribers(orderId, payload);
 }
 
 async function handleChatTyping(ws, data) {
   const { orderId } = data;
   if (!orderId) return;
-  
+
   const payload = JSON.stringify({
     event: 'chat_typing',
     data: { orderId, userId: ws.user.id, timestamp: Date.now() }
   });
-  
+
   deliverToLocalSubscribers(orderId, payload);
 }

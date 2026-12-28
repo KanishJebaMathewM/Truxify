@@ -12,6 +12,7 @@ import 'package:truxify_driver/config/env.dart';
 import 'providers/text_scale_provider.dart';
 import 'providers/language_provider.dart';
 import 'services/background_sync_service.dart';
+import 'services/offline_action_queue.dart';
 
 Future<void> main() async {
   // Ensure Flutter engine is initialized.
@@ -25,6 +26,7 @@ Future<void> main() async {
   BackgroundSyncService.initialize();
   BackgroundSyncService.registerSyncTask();
   BackgroundSyncService.listenForConnectivity();
+  unawaited(OfflineActionQueue.instance.initialize());
   // ── Validate all required environment variables before app starts ────────
   Env.validate();  // Throws an error if SUPABASE_URL or SUPABASE_ANON_KEY are missing
   // ─────────────────────────────────────────────────────────────────────────────

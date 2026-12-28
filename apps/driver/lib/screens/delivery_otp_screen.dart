@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -177,9 +178,29 @@ class _DeliveryOtpScreenState extends State<DeliveryOtpScreen>
 
   // ── OTP Confirm ───────────────────────────────────────────────────────────
 
+  Future<bool> _isDeviceOffline() async {
+    try {
+      final results = await Connectivity().checkConnectivity();
+      return results.isEmpty || results.contains(ConnectivityResult.none);
+    } catch (_) {
+      // If connectivity plugin is unavailable (e.g. unit tests), let the API
+      // call attempt normally.
+      return false;
+    }
+  }
+
   Future<void> _confirmOtp() async {
     if (_otp.length < 6) {
       setState(() => _errorMessage = 'Please enter the full 6-digit OTP.');
+      return;
+    }
+    if (await _isDeviceOffline()) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage =
+            'You are offline. Delivery OTP confirmation releases payment '
+            'and requires an active internet connection.';
+      });
       return;
     }
     setState(() {
@@ -213,6 +234,15 @@ class _DeliveryOtpScreenState extends State<DeliveryOtpScreen>
 
   Future<void> _geofenceConfirm() async {
     if (widget.dropLat == null || widget.dropLng == null) return;
+    if (await _isDeviceOffline()) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage =
+            'You are offline. Geofence delivery confirmation requires an '
+            'active internet connection.';
+      });
+      return;
+    }
     setState(() => _isGeofenceConfirming = true);
 
     try {

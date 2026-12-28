@@ -21,7 +21,7 @@ class LocalDbService {
 
     return await openDatabase(
       path,
-      version: 3,
+      version: 4,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -46,6 +46,27 @@ CREATE TABLE pending_pods (
 )
 ''');
     await _createLocationQueueTable(db);
+    await createOfflineActionQueueTable(db);
+  }
+
+  /// Durable FIFO queue for non-critical driver actions (status updates, notes,
+  /// location pings) created while offline.
+  static Future<void> createOfflineActionQueueTable(Database db) async {
+    await db.execute('''
+CREATE TABLE IF NOT EXISTS offline_action_queue (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  idempotency_key TEXT NOT NULL UNIQUE,
+  action_type TEXT NOT NULL,
+  method TEXT NOT NULL,
+  endpoint TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  conflict_message TEXT,
+  retry_count INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  last_attempt_at INTEGER
+)
+''');
   }
 
   /// Durable offline queue for driver location pings and geofence milestones.
@@ -78,6 +99,9 @@ CREATE TABLE IF NOT EXISTS location_queue (
     }
     if (oldVersion < 3) {
       await _createLocationQueueTable(db);
+    }
+    if (oldVersion < 4) {
+      await createOfflineActionQueueTable(db);
     }
   }
 

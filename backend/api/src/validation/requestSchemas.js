@@ -258,16 +258,40 @@ export const createTicketCommentSchema = z.object({
   )
 }).strict();
 
+// Strict YYYY-MM-DD validation for driver statements and earnings reports.
+const statementDateSchema = z.string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Date must use YYYY-MM-DD format',
+  })
+  .refine((value) => {
+    const [year, month, day] = value.split('-').map(Number);
+
+    if (year < 1000 || month < 1 || month > 12) {
+      return false;
+    }
+
+    const daysInMonth = new Date(
+      Date.UTC(year, month, 0)
+    ).getUTCDate();
+
+    return day >= 1 && day <= daysInMonth;
+  }, {
+    message: 'Must be a valid calendar date',
+  });
+
 export const driverStatementSchema = z.object({
-  start_date: z.string().refine(value => !Number.isNaN(Date.parse(value)), {
-    message: 'Must be a valid date string',
-  }).optional(),
-  end_date: z.string().refine(value => !Number.isNaN(Date.parse(value)), {
-    message: 'Must be a valid date string',
-  }).optional(),
+  start_date: statementDateSchema.optional(),
+  end_date: statementDateSchema.optional(),
   format: z.enum(['json', 'csv']).optional(),
   sort_by: z.enum(['pickup_date', 'net_earnings', 'base_freight']).optional(),
-}).strict();
+}).strict().refine(
+  ({ start_date, end_date }) =>
+    !start_date || !end_date || start_date <= end_date,
+  {
+    message: 'end_date must be on or after start_date',
+    path: ['end_date'],
+  },
+);
 
 export const earningsSummarySchema = z.object({
   period: z.enum(['weekly', 'monthly']).optional(),

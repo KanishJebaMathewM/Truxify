@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 import '../controllers/app_controller.dart';
 import '../models/app_models.dart';
 import '../models/saved_address.dart';
+import '../models/shipment_template.dart';
 import '../repositories/address_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_page_route.dart';
@@ -17,10 +18,14 @@ import 'package:truxify_shared/shimmer_widget.dart';
 import '../services/order_service.dart';
 
 class FindTrucksScreen extends StatefulWidget {
-  const FindTrucksScreen({super.key, AddressRepository? addressRepository})
-      : _addressRepository = addressRepository;
+  const FindTrucksScreen({
+    super.key,
+    AddressRepository? addressRepository,
+    this.initialTemplate,
+  }) : _addressRepository = addressRepository;
 
   final AddressRepository? _addressRepository;
+  final ShipmentTemplate? initialTemplate;
 
   @override
   State<FindTrucksScreen> createState() => _FindTrucksScreenState();
@@ -123,7 +128,36 @@ class _FindTrucksScreenState extends State<FindTrucksScreen> {
     _customGoodsTypeController.addListener(_onFormFieldChanged);
 
     _loadSavedAddresses();
+    final template = widget.initialTemplate;
+    if (template != null) {
+      _applyShipmentTemplate(template);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _onFormFieldChanged());
+  }
+
+  void _applyShipmentTemplate(ShipmentTemplate template) {
+    _pickupController.text = template.pickupAddress;
+    _dropController.text = template.dropAddress;
+    if (template.pickupLat != null && template.pickupLng != null) {
+      _pickupPoint = LatLng(template.pickupLat!, template.pickupLng!);
+    }
+    if (template.dropLat != null && template.dropLng != null) {
+      _dropPoint = LatLng(template.dropLat!, template.dropLng!);
+    }
+    final tonnes = template.weightKg / 1000.0;
+    _weightController.text =
+        tonnes == tonnes.roundToDouble() ? tonnes.toInt().toString() : tonnes.toString();
+    _lengthController.text = template.lengthCm.toString();
+    _widthController.text = template.widthCm.toString();
+    _heightController.text = template.heightCm.toString();
+    if (_goodsTypes.contains(template.goodsType)) {
+      _goodsType = template.goodsType;
+    } else {
+      _goodsType = 'Other';
+      _customGoodsTypeController.text = template.goodsType;
+    }
+    _stacked = template.stacked;
+    _fragile = template.fragile;
   }
 
   @override

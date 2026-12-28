@@ -875,34 +875,88 @@ class FraudDetectionService {
     return R * c;
   }
 
-  async getFraudStats() {
-    const empty = { total: 0, highRisk: 0, mediumRisk: 0, lowRisk: 0, avgScore: 0 };
-    if (!supabaseAdmin) return empty;
+  
+async getFraudStats() {
+  const empty = {
+    total: 0,
+    highRisk: 0,
+    mediumRisk: 0,
+    lowRisk: 0,
+    avgScore: 0
+  };
 
-    // Aggregate in one PostgreSQL snapshot instead of transferring the history.
-    // Deploy the matching migration before this API version (no row-scan fallback).
-    const { data, error } = await supabaseAdmin.rpc('get_fraud_stats_aggregate');
-    if (error) {
-      logger.error('Failed to load fraud stats:', error);
-      return empty;
-    }
+  if (!supabaseAdmin) return empty;
 
-    const counts = ['total', 'highRisk', 'mediumRisk', 'lowRisk'];
-    if (!data || counts.some(key => !Number.isSafeInteger(data[key]) || data[key] < 0) ||
-        !Number.isFinite(data.avgScore) ||
-        data.highRisk + data.mediumRisk + data.lowRisk !== data.total) {
-      logger.error('Invalid fraud stats aggregate response');
-      return empty;
+  const PAGE_SIZE = 1000;
+
+  let offset = 0;
+  let total = 0;
+  let highRisk = 0;
+  let mediumRisk = 0;
+  let lowRisk = 0;
+  let scoreSum = 0;
+  let scoreCount = 0;
+
+  try {
+    while (true) {
+      const { data, error } = await supabaseAdmin
+        .from('fraud_risk_scores')
+        .select('risk_score')
+        .order('created_at', { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1);
+
+      if (error) {
+        logger.error('Failed to load fraud stats:', error);
+        return empty;
+      }
+
+      if (!data || data.length === 0) {
+        break;
+      }
+
+      for (const row of data) {
+        const score = Number(row.risk_score);
+
+        if (!Number.isFinite(score)) {
+          logger.error(
+            'Invalid risk score encountered while loading fraud stats'
+          );
+          return empty;
+        }
+
+        total++;
+        scoreSum += score;
+        scoreCount++;
+
+        if (score >= 0.7) {
+          highRisk++;
+        } else if (score >= 0.4) {
+          mediumRisk++;
+        } else {
+          lowRisk++;
+        }
+      }
+
+      if (data.length < PAGE_SIZE) {
+        break;
+      }
+
+      offset += PAGE_SIZE;
     }
 
     return {
-      total: data.total,
-      highRisk: data.highRisk,
-      mediumRisk: data.mediumRisk,
-      lowRisk: data.lowRisk,
-      avgScore: data.avgScore
+      total,
+      highRisk,
+      mediumRisk,
+      lowRisk,
+      avgScore: scoreCount > 0 ? scoreSum / scoreCount : 0
     };
+  } catch (error) {
+    logger.error('Failed to load fraud stats:', error);
+    return empty;
   }
+}
+
 
   _evictFromMap(map, maxSize, label) {
     if (map.size <= maxSize) return 0;

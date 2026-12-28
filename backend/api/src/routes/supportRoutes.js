@@ -105,19 +105,6 @@ import { createTicketSchema, updateTicketSchema, createTicketCommentSchema, para
 // backend/api/src/routes/supportRoutes.js (Excerpt)
 import { formatPaginationMeta } from '../utils/pagination.js';
 
-// Before (with duplicate declarations):
-const limit = Math.min(100, parsedLimit.value);
-const offset = parsedOffset.value;
-
-// ... intermediate code ...
-
-// ❌ Duplicate declarations causing SyntaxError:
-// const limit = Math.min(100, Math.max(1, Number(rawLimit) || 100));
-// const offset = Math.max(0, Number(rawOffset) || 0);
-
-// After: Clean single declaration using parsed query parameters
-const limit = Math.min(100, parsedLimit.value);
-const offset = parsedOffset.value;
 const router = express.Router();
 router.use(userLimiter);
 
@@ -363,7 +350,9 @@ router.post('/tickets', authenticate, userLimiter, validateBody(createTicketSche
 // 4. LIST CURRENT USER'S SUPPORT TICKETS (AUTHENTICATED USER)
 // ============================================================================
 router.get('/tickets', authenticate, userLimiter, async (req, res) => {
-  const { status, category, page = '1', limit = '20' } = req.query;
+  const { status, category } = req.query;
+  const page = req.query.page ?? '1';
+  const limit = req.query.limit ?? '20';
   if (page !== undefined && !/^\d+$/.test(page)) {
     return res.status(400).json({ error: 'page must be a positive integer' });
   }
@@ -567,7 +556,9 @@ router.patch('/tickets/:id', authenticate, userLimiter, requirePolicy('ticket:up
 // 7. LIST ALL TICKETS (ADMIN ONLY)
 // ============================================================================
 router.get('/admin/tickets', authenticate, userLimiter, requirePolicy('ticket:admin-view-all'), auditLog({ action: 'ticket:admin-view-all' }), async (req, res) => {
-  const { status, category, user_id, page = '1', limit = '20' } = req.query;
+  const { status, category, user_id } = req.query;
+  const page = req.query.page ?? '1';
+  const limit = req.query.limit ?? '20';
   if (page !== undefined && (!/^\d+$/.test(page) || Number(page) < 1)) {
     return res.status(400).json({
       error: 'page must be a positive integer',

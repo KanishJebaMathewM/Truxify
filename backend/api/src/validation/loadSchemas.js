@@ -31,6 +31,7 @@ export const loadFilterQuerySchema = z.object({
   // the pre-validation behavior exactly.
   page: z.union([z.string(), z.array(z.string())]).optional(),
   limit: z.union([z.string(), z.array(z.string())]).optional(),
+  offset: z.union([z.string(), z.array(z.string())]).optional(),
   status: z.union([z.string(), z.array(z.string())]).optional(),
   pickup_location: z.union([z.string(), z.array(z.string())]).optional(),
   destination: z.union([z.string(), z.array(z.string())]).optional(),

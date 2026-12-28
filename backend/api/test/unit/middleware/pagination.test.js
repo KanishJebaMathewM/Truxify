@@ -1,5 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { validatePagination } from '../../../src/middleware/pagination.js';
+
+vi.mock('../../../src/middleware/logger.js', () => ({
+  default: {
+    error: vi.fn(),
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+  },
+}));
+
+import { validatePagination, pagination } from '../../../src/middleware/pagination.js';
 
 const mockReq = (query = {}) => ({ query });
 const mockRes = () => {
@@ -65,6 +75,17 @@ describe('validatePagination middleware', () => {
       expect(next).not.toHaveBeenCalled();
     });
 
+
+    it('rejects an explicitly empty limit', () => {
+      const req = mockReq({ limit: '' });
+      const res = mockRes();
+      const middleware = validatePagination();
+      middleware(req, res, next);
+      expect(res.statusCode).toBe(400);
+      expect(res.jsonData).toEqual({ error: 'Invalid limit parameter' });
+      expect(next).not.toHaveBeenCalled();
+    });
+
     it('rejects zero limit', () => {
       const req = mockReq({ limit: '0' });
       const res = mockRes();
@@ -115,6 +136,17 @@ describe('validatePagination middleware', () => {
       expect(req.pagination.offset).toBe(10000);
     });
 
+
+    it('rejects an explicitly empty offset', () => {
+      const req = mockReq({ offset: '' });
+      const res = mockRes();
+      const middleware = validatePagination();
+      middleware(req, res, next);
+      expect(res.statusCode).toBe(400);
+      expect(res.jsonData).toEqual({ error: 'Invalid offset parameter' });
+      expect(next).not.toHaveBeenCalled();
+    });
+
     it('rejects negative offset', () => {
       const req = mockReq({ offset: '-10' });
       const res = mockRes();
@@ -139,6 +171,27 @@ describe('validatePagination middleware', () => {
       const middleware = validatePagination({ maxOffset: 100 });
       middleware(req, res, next);
       expect(req.pagination.offset).toBeLessThanOrEqual(100);
+    });
+
+
+    it('rejects an explicitly empty page', () => {
+      const req = mockReq({ page: '' });
+      const res = mockRes();
+      const middleware = validatePagination();
+      middleware(req, res, next);
+      expect(res.statusCode).toBe(400);
+      expect(res.jsonData).toEqual({ error: 'Invalid page parameter' });
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('rejects an explicitly empty page when offset is also provided', () => {
+      const req = mockReq({ offset: '0', page: '' });
+      const res = mockRes();
+      const middleware = validatePagination();
+      middleware(req, res, next);
+      expect(res.statusCode).toBe(400);
+      expect(res.jsonData).toEqual({ error: 'Invalid page parameter' });
+      expect(next).not.toHaveBeenCalled();
     });
 
     it('rejects non-numeric page', () => {
@@ -168,5 +221,26 @@ describe('validatePagination middleware', () => {
         expect(res.headers['X-Total-Count']).toBe('500');
       }
     });
+  });
+});
+
+describe('pagination middleware', () => {
+  it('rejects an explicitly empty page on a mounted-route middleware path', () => {
+    const req = mockReq({ page: '' });
+    const res = mockRes();
+    const next = vi.fn();
+    pagination()(req, res, next);
+    expect(res.statusCode).toBe(400);
+    expect(res.jsonData).toEqual({ error: 'Invalid pagination parameters' });
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('rejects an explicitly empty limit', () => {
+    const req = mockReq({ limit: '' });
+    const res = mockRes();
+    const next = vi.fn();
+    pagination()(req, res, next);
+    expect(res.statusCode).toBe(400);
+    expect(next).not.toHaveBeenCalled();
   });
 });

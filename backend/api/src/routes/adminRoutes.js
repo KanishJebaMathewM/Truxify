@@ -41,6 +41,7 @@ import { requirePolicy } from '../middleware/requirePolicy.js';
 import { userLimiter } from '../middleware/rateLimiter.js';
 import { auditLog } from '../middleware/auditLog.js';
 import logger from '../middleware/logger.js';
+import { validatePagination } from '../middleware/pagination.js';
 
 const router = express.Router();
 
@@ -134,12 +135,9 @@ router.get('/dashboard', authenticate, userLimiter, requirePolicy('admin:view-da
  *     security:
  *       - BearerAuth: []
  */
-router.get('/withdrawals/stuck', authenticate, userLimiter, requirePolicy('admin:manage-finances'), auditLog({ action: 'admin:view-stuck-withdrawals' }), async (req, res) => {
+router.get('/withdrawals/stuck', authenticate, userLimiter, requirePolicy('admin:manage-finances'), auditLog({ action: 'admin:view-stuck-withdrawals' }), validatePagination({ defaultLimit: 50, maxLimit: 100, defaultOffset: 0, maxOffset: 100000 }), async (req, res) => {
   try {
-    const rawLimit = parseInt(req.query.limit, 10);
-    const rawOffset = parseInt(req.query.offset, 10);
-    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(1, rawLimit), 100) : 50;
-    const offset = Number.isFinite(rawOffset) ? Math.max(0, rawOffset) : 0;
+    const { limit, offset } = req.pagination;
 
     const { data: withdrawals, error, count } = await dashboardDb
       .from('wallet_transactions')

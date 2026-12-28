@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../controllers/app_controller.dart';
+import '../core/api_client.dart';
 import '../data/mock_data.dart';
 import '../models/app_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/timeline_row.dart';
+import '../services/invoice_pdf_service.dart';
 import '../services/order_service.dart';
 
 class OrderDetailScreen extends StatefulWidget {
-  const OrderDetailScreen({super.key, required this.order});
+  const OrderDetailScreen({super.key, required this.order, this.apiClient});
 
   final HistoryOrderData order;
+  final ApiClient? apiClient;
 
   @override
   State<OrderDetailScreen> createState() => _OrderDetailScreenState();
@@ -20,12 +24,56 @@ class OrderDetailScreen extends StatefulWidget {
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   int _rating = 0;
   bool _isSubmitting = false;
+  bool _downloadingInvoice = false;
   final TextEditingController _commentController = TextEditingController();
+  late final ApiClient _apiClient;
+  late final bool _ownsApiClient;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsApiClient = widget.apiClient == null;
+    _apiClient = widget.apiClient ?? ApiClient();
+  }
 
   @override
   void dispose() {
     _commentController.dispose();
+    if (_ownsApiClient) {
+      _apiClient.close();
+    }
     super.dispose();
+  }
+
+  Future<void> _downloadInvoice() async {
+    if (_downloadingInvoice) return;
+    setState(() => _downloadingInvoice = true);
+    try {
+      final res = await _apiClient.get(
+        '/api/orders/${widget.order.orderId}/invoice',
+      );
+      final url = res is Map ? res['downloadUrl']?.toString() : null;
+      if (url != null && url.isNotEmpty) {
+        final uri = Uri.parse(url);
+        if (await canLaunchUrl(uri)) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+          return;
+        }
+      }
+      await InvoicePdfService.printOrShareInvoice(widget.order);
+    } catch (e) {
+      try {
+        await InvoicePdfService.printOrShareInvoice(widget.order);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not download invoice: $e')),
+          );
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _downloadingInvoice = false);
+    }
   }
 
   Future<void> _submitRating() async {
@@ -111,7 +159,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       appBar: AppBar(
         title: const Text('Order Details'),
         leading: IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.arrow_back_rounded)),
-        actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.download_rounded))],
+        actions: [
+          IconButton(
+            onPressed: _downloadingInvoice ? null : _downloadInvoice,
+            icon: const Icon(Icons.download_rounded),
+            tooltip: 'Download Invoice',
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -131,6 +185,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   color: isSuccess ? TruxifyColors.accentDark : TruxifyColors.error,
                   filled: true,
                 ),
+                if (isSuccess) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _downloadingInvoice ? null : _downloadInvoice,
+                    icon: const Icon(Icons.receipt_long_rounded),
+                    label: Text(
+                      _downloadingInvoice ? 'Preparing Invoice...' : 'Download Invoice',
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

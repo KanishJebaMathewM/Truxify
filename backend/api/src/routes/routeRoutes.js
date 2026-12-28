@@ -10,6 +10,11 @@ import { authenticate } from '../middleware/auth.js';
 import { requirePolicy } from '../middleware/policy.js';
 import logger from '../middleware/logger.js';
 import { getRoute } from '../services/osrm.js';
+import {
+  routePoiService,
+  POI_TYPES,
+  DEFAULT_LIMIT_PER_TYPE,
+} from '../services/routePoiService.js';
 
 const router = express.Router();
 
@@ -144,6 +149,79 @@ router.post('/plan', authenticate, requirePolicy('route:write'), async (req, res
     return res.status(500).json({
       success: false,
       error: 'Internal server error while planning route.',
+    });
+  }
+});
+
+/**
+ * POST /api/routes/pois
+ * Returns cached OpenStreetMap points of interest (fuel, food, rest, mechanic)
+ * near the provided route waypoints without requiring any paid API key.
+ */
+router.post('/pois', authenticate, async (req, res) => {
+  try {
+    const { waypoints, types, limitPerType } = req.body || {};
+
+    if (!Array.isArray(waypoints) || waypoints.length === 0 || waypoints.length > 50) {
+      return res.status(400).json({
+        success: false,
+        error: 'waypoints must be a non-empty array of at most 50 { lat, lng } points.',
+      });
+    }
+
+    for (const wp of waypoints) {
+      if (
+        !wp ||
+        typeof wp.lat !== 'number' ||
+        typeof wp.lng !== 'number' ||
+        wp.lat < -90 ||
+        wp.lat > 90 ||
+        wp.lng < -180 ||
+        wp.lng > 180
+      ) {
+        return res.status(400).json({
+          success: false,
+          error: 'Each waypoint must contain valid numeric lat (-90..90) and lng (-180..180).',
+        });
+      }
+    }
+
+    const requestedTypes = Array.isArray(types) && types.length > 0 ? types : POI_TYPES;
+    const validTypes = requestedTypes.filter((t) => POI_TYPES.includes(t));
+    if (validTypes.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: `types must include one or more of: ${POI_TYPES.join(', ')}`,
+      });
+    }
+
+    const limit =
+      typeof limitPerType === 'number' && limitPerType >= 1 && limitPerType <= 10
+        ? Math.floor(limitPerType)
+        : DEFAULT_LIMIT_PER_TYPE;
+
+    const result = await routePoiService.getPoisAlongRoute({
+      waypoints,
+      types: validTypes,
+      limitPerType: limit,
+    });
+
+    return res.status(200).json({
+      success: true,
+      cached: result.cached,
+      pois: result.pois,
+      ...(result.pois.length === 0
+        ? {
+            message:
+              'No matching stops found near this route segment. Try expanding your filters or checking another stretch.',
+          }
+        : {}),
+    });
+  } catch (err) {
+    logger.error({ err: err?.message }, '[RouteRoutes] Failed to fetch route POIs.');
+    return res.status(502).json({
+      success: false,
+      error: 'Unable to fetch OpenStreetMap stops right now. Please try again later.',
     });
   }
 });

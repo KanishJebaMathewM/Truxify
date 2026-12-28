@@ -173,12 +173,38 @@ describe('securityHeaders', () => {
 
 // === Spec 11 test ===
 describe('setHstsHeader', () => {
+  const originalPreload = process.env.SECURE_HSTS_PRELOAD;
+
+  beforeEach(() => {
+    delete process.env.SECURE_HSTS_PRELOAD;
+  });
+
+  afterEach(() => {
+    if (originalPreload === undefined) {
+      delete process.env.SECURE_HSTS_PRELOAD;
+    } else {
+      process.env.SECURE_HSTS_PRELOAD = originalPreload;
+    }
+  });
+
   it('sets when missing', () => {
     const r = { _h: {}, getHeader(k){return this._h[k];}, setHeader(k,v){this._h[k]=v;} };
     expect(setHstsHeader(r)).toBe(true);
   });
 
-  it('sets preload HSTS header', async () => {
+  it('does not set preload unless explicitly opted in', async () => {
+    const { setHstsHeader } = await import('../../src/middleware/securityHeaders.js');
+    const res = mockRes();
+    const result = setHstsHeader(res);
+    expect(result).toBe(true);
+    expect(res.getHeader('Strict-Transport-Security')).toContain('max-age=63072000');
+    expect(res.getHeader('Strict-Transport-Security')).toContain('includeSubDomains');
+    expect(res.getHeader('Strict-Transport-Security')).not.toContain('preload');
+  });
+
+  it('sets preload HSTS header when SECURE_HSTS_PRELOAD=true', async () => {
+    process.env.SECURE_HSTS_PRELOAD = 'true';
+
     const { setHstsHeader } = await import('../../src/middleware/securityHeaders.js');
     const res = mockRes();
     const result = setHstsHeader(res);

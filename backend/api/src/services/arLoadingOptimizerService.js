@@ -3,6 +3,12 @@ import { randomUUID } from 'node:crypto';
 
 export const MAX_RETAINED_LOADING_PLANS = 500;
 export const LOADING_PLAN_TTL_MS = 60 * 60 * 1000;
+// Allow small floating-point drift from accumulating up to ~100 pallet dimensions.
+const FLOAT_EPSILON_FACTOR = 128;
+
+const exceedsBound = (value, limit) => (
+  value > limit + Math.max(1, Math.abs(value), Math.abs(limit)) * Number.EPSILON * FLOAT_EPSILON_FACTOR
+);
 
 /**
  * Service for AR-guided container loading optimization and axle weight balancing.
@@ -83,17 +89,33 @@ class ARLoadingOptimizerService {
       totalPalletVolume += (pLen * pWidth * pHeight);
 
       // Simple 3D grid layout logic
-      if (currentX + pLen > lengthCm) {
+      if (exceedsBound(currentX + pLen, lengthCm)) {
         currentX = 0;
         currentY += rowMaxY;
         rowMaxY = 0;
       }
 
-      if (currentY + pWidth > widthCm) {
+      if (exceedsBound(currentY + pWidth, widthCm)) {
         currentY = 0;
         currentX = 0;
         currentZ += layerMaxZ;
+        rowMaxY = 0;
         layerMaxZ = 0;
+      }
+
+      let exceededAxis = null;
+      if (exceedsBound(currentX + pLen, lengthCm)) {
+        exceededAxis = 'length';
+      } else if (exceedsBound(currentY + pWidth, widthCm)) {
+        exceededAxis = 'width';
+      } else if (exceedsBound(currentZ + pHeight, heightCm)) {
+        exceededAxis = 'height';
+      }
+
+      if (exceededAxis) {
+        const error = new Error(`Pallet at index ${index} exceeds container ${exceededAxis} bounds`);
+        error.statusCode = 400;
+        throw error;
       }
 
       const position3D = {

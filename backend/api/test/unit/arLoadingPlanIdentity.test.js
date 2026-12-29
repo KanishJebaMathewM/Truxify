@@ -56,4 +56,23 @@ describe('AR loading plan identity through real routes and service', () => {
     expect((await request(app).get(path).set('x-test-owner', 'owner-b')).status).toBe(404);
     expect((await request(app).get(path)).status).toBe(200);
   });
+
+  it('accepts an exact stacked fit and rejects an overflowing request without altering the registry', async () => {
+    const container = { lengthCm: 120, widthCm: 100, heightCm: 200 };
+    const makePallets = (heightCm) => [
+      { id: 'P0', lengthCm: 120, widthCm: 100, heightCm, weightKg: 500 },
+      { id: 'P1', lengthCm: 120, widthCm: 100, heightCm, weightKg: 500 },
+    ];
+
+    const created = await request(app).post('/api/ar-loading/optimize').send({ container, pallets: makePallets(100) });
+    expect(created.status).toBe(201);
+    expect(created.body.plan.placementSequence).toHaveLength(2);
+    const existingId = created.body.plan.planId;
+
+    const rejected = await request(app).post('/api/ar-loading/optimize').send({ container, pallets: makePallets(110) });
+    expect(rejected.status).toBe(400);
+    expect(rejected.body.error).toContain('index 1');
+    expect(arLoadingOptimizerService.getLoadingPlanCount()).toBe(1);
+    expect((await request(app).get(`/api/ar-loading/plan/${existingId}`)).status).toBe(200);
+  });
 });

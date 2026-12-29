@@ -226,7 +226,7 @@ export const isValidPlanId = (planId) => {
  *                 plan:
  *                   $ref: '#/components/schemas/ARLoadingPlan'
  *       400:
- *         description: Missing or invalid pallets or container specifications.
+ *         description: Missing or invalid pallets or container specifications, or pallets exceed container bounds.
  *       401:
  *         description: Authentication is required.
  *       429:
@@ -280,7 +280,8 @@ router.post('/optimize', authenticate, userLimiter, async (req, res) => {
       plan
     });
   } catch (err) {
-    return res.status(err.statusCode === 429 ? 429 : 500).json({
+    const statusCode = err.statusCode === 400 || err.statusCode === 429 ? err.statusCode : 500;
+    return res.status(statusCode).json({
       error: err.message || 'Failed to optimize AR container loading plan'
     });
   }

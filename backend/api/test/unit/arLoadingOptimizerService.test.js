@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+
+vi.mock('../../src/middleware/logger.js', () => ({ default: { info: vi.fn() } }));
 import {
   arLoadingOptimizerService,
   MAX_RETAINED_LOADING_PLANS,
@@ -142,5 +144,65 @@ describe('arLoadingOptimizerService', () => {
       container: defaultContainer,
       pallets: samplePallets,
     })).rejects.toMatchObject({ statusCode: 429 });
+  });
+
+  const box = (lengthCm, widthCm, heightCm) => ({ lengthCm, widthCm, heightCm });
+  const pallet = (id, lengthCm, widthCm, heightCm, weightKg = 200) => ({
+    id, ...box(lengthCm, widthCm, heightCm), weightKg,
+  });
+
+  it.each([
+    ['oversize length', box(120, 100, 200), [pallet('P0', 121, 100, 100)], 0, 'length'],
+    ['oversize width', box(120, 100, 200), [pallet('P0', 120, 101, 100)], 0, 'width'],
+    ['oversize height', box(120, 100, 200), [pallet('P0', 120, 100, 201)], 0, 'height'],
+    ['default pallet', box(100, 100, 150), [{ id: 'P0', weightKg: 500 }], 0, 'length'],
+    ['slight real overflow', box(120, 100, 200), [pallet('P0', 120.001, 100, 100)], 0, 'length'],
+    ['later layer overflow despite volume fitting', box(120, 100, 200), [
+      pallet('P0', 100, 100, 80), pallet('P1', 100, 100, 80), pallet('P2', 100, 100, 50),
+    ], 2, 'height'],
+  ])('rejects %s with 400 and stores no plan', async (_name, container, pallets, index, axis) => {
+    await expect(arLoadingOptimizerService.generateLoadingPlan({ ownerId: 'owner-bounds', container, pallets }))
+      .rejects.toMatchObject({ statusCode: 400, message: `Pallet at index ${index} exceeds container ${axis} bounds` });
+    expect(arLoadingOptimizerService.getLoadingPlanCount()).toBe(0);
+  });
+
+  it.each([
+    [
+      'valid mixed row',
+      box(120, 100, 200),
+      [
+        pallet('P0', 70, 60, 100), pallet('P1', 50, 40, 80), pallet('P2', 60, 40, 100),
+        pallet('P3', 50, 50, 100), pallet('P4', 80, 50, 100),
+      ],
+      [
+        { xCm: 0, yCm: 0, zCm: 0 },
+        { xCm: 70, yCm: 0, zCm: 0 },
+        { xCm: 0, yCm: 60, zCm: 0 },
+        { xCm: 0, yCm: 0, zCm: 100 },
+        { xCm: 0, yCm: 50, zCm: 100 },
+      ],
+    ],
+    [
+      'decimal exact fit length',
+      box(100.3, 100, 100),
+      [pallet('P0', 30.1, 100, 100), pallet('P1', 30.1, 100, 100), pallet('P2', 40.1, 100, 100)],
+      [{ xCm: 0, yCm: 0, zCm: 0 }, { xCm: 30.1, yCm: 0, zCm: 0 }, { xCm: 60.2, yCm: 0, zCm: 0 }],
+    ],
+    [
+      'decimal exact fit width',
+      box(100, 100.3, 100),
+      [pallet('P0', 100, 30.1, 100), pallet('P1', 100, 30.1, 100), pallet('P2', 100, 40.1, 100)],
+      [{ xCm: 0, yCm: 0, zCm: 0 }, { xCm: 0, yCm: 30.1, zCm: 0 }, { xCm: 0, yCm: 60.2, zCm: 0 }],
+    ],
+    [
+      'decimal exact fit height',
+      box(100, 100, 100.3),
+      [pallet('P0', 100, 100, 30.1), pallet('P1', 100, 100, 30.1), pallet('P2', 100, 100, 40.1)],
+      [{ xCm: 0, yCm: 0, zCm: 0 }, { xCm: 0, yCm: 0, zCm: 30.1 }, { xCm: 0, yCm: 0, zCm: 60.2 }],
+    ],
+  ])('accepts %s with expected positions', async (_name, container, pallets, expectedPositions) => {
+    const plan = await arLoadingOptimizerService.generateLoadingPlan({ ownerId: 'owner-fit', container, pallets });
+    expect(plan.placementSequence.map((entry) => entry.position3D)).toEqual(expectedPositions);
+    expect(arLoadingOptimizerService.getLoadingPlanCount()).toBe(1);
   });
 });

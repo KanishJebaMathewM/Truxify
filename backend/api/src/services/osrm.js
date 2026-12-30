@@ -1,24 +1,7 @@
 import { redisClient } from '../config/db.js';
 import CircuitBreaker from 'opossum';
 import { measureExecution } from '../core/performanceMetrics.js';
-// backend/api/src/services/osrm.js (Excerpt)
-
-import logger from '../middleware/logger.js';
-
-export async function getRoute(coordinates, options = {}) {
-  try {
-    // ... OSRM API fetch logic ...
-  } catch (err) {
-    // FIX: Add structured logging in catch block per issue #9460
-    logger.warn('OSRM routing service request failed', {
-      error: err.message,
-      stack: err.stack,
-      coordinatesCount: coordinates?.length,
-      options
-    });
-    
-    // Fallback behavior or rethrow depending on service design
-    return null;
+import { boundedMilliseconds, withRoutingBudget } from './routing/routingBudget.js';
 import logger from '../middleware/logger.js';
 import { validateCoordinate } from '../utils/coordinates.js';
 
@@ -315,6 +298,23 @@ export async function getRouteGeometry({ originLat, originLng, destLat, destLng 
     controller.abort();
   }
   }));
+}
+
+// The route planner supplies [longitude, latitude] pairs in travel order.
+export async function getRoute(coordinates) {
+  if (!Array.isArray(coordinates) || coordinates.length !== 2) {
+    return null;
+  }
+  const [origin, destination] = coordinates;
+  if (
+    !Array.isArray(origin) || origin.length !== 2 ||
+    !Array.isArray(destination) || destination.length !== 2
+  ) {
+    return null;
+  }
+  const [originLng, originLat] = origin;
+  const [destLng, destLat] = destination;
+  return getRouteGeometry({ originLat, originLng, destLat, destLng });
 }
 
 export function buildStraightLineGeometry({ originLat, originLng, destLat, destLng } = {}) {

@@ -168,3 +168,34 @@ describe('breaker timeout transport ownership', () => {
     expect(fetch).toHaveBeenCalledTimes(2); expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe('getRoute two-point adapter', () => {
+  it('maps [lng, lat] pairs to getRouteGeometry coordinate order and returns the feature', async () => {
+    const expected = {
+      type: 'Feature',
+      properties: { distanceKm: 2, durationSeconds: 60 },
+      geometry: { type: 'LineString', coordinates: [[77, 12], [78, 13]] },
+    };
+    expect(await module.getRoute([[77, 12], [78, 13]])).toEqual(expected);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const requestUrl = new URL(String(fetch.mock.calls[0][0]));
+    expect(requestUrl.pathname).toBe('/route/v1/driving/77,12;78,13');
+    expect(requestUrl.searchParams.get('overview')).toBe('full');
+    expect(requestUrl.searchParams.get('geometries')).toBe('geojson');
+    expect(state.redis.set).toHaveBeenCalledWith('osrm:geometry:v2:12:77:13:78', JSON.stringify(expected), 'EX', 30);
+  });
+  it('returns null without calling cache or fetch for invalid coordinate shapes or values', async () => {
+    const invalidInputs = [
+      undefined, null, [], [[77, 12]], [[77, 12], [78, 13], [79, 14]],
+      [{ lng: 77, lat: 12 }, { lng: 78, lat: 13 }],
+      [[77], [78, 13]], [[77, 12], [78, 13, 0]],
+      [['77', 12], [78, 13]], [[NaN, 12], [78, 13]],
+      [[181, 12], [78, 13]], [[77, 91], [78, 13]],
+    ];
+    for (const invalid of invalidInputs) {
+      expect(await module.getRoute(invalid)).toBeNull();
+    }
+    expect(state.redis.get).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
